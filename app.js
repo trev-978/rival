@@ -225,3 +225,11 @@ function username(user){clear();el('h2','Pick a username');const i=input('3 to 1
   if(!me)mine=local();
   go(new URLSearchParams(location.search).has('add')?(me?'Friends':'Me'):'Play');
 })();
+
+// Offer a refresh when a newer version is online
+let version=null;
+async function checkUpdate(){try{const files=await Promise.all(['app.js','style.css','index.html'].map(async f=>{const r=await fetch(f,{cache:'no-cache'});if(!r.ok)throw 0;return r.text()}));
+ const v=files.join('');if(version===null){version=v;return}
+ if(v!==version&&!document.getElementById('update')){const b=document.createElement('button');b.id='update';b.textContent='Update ready. Tap to refresh.';b.onclick=()=>location.reload();document.body.prepend(b)}}catch(e){}}
+checkUpdate();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
