@@ -189,7 +189,7 @@ function shareDay(){const c=document.createElement('canvas');c.width=c.height=10
  clear();el('p','Press and hold (or right-click) to save your card.');const img=el('img');img.src=url;img.alt='Your score card';img.style.width='100%';el('button','Back','teal',()=>go('Play'))}
 
 const views={
- Play(){el('p','Version 13','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 14','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const m in MODES)el('button',MODES[m],'',()=>{clear();intro(m,'practice')})},
@@ -315,7 +315,14 @@ let ac=null,musicGain=null,nextChord=0,chordNo=0;
 const CHORDS=[[110,164.8,261.6,329.6],[87.3,130.8,220,329.6],[130.8,196,246.9,392],[98,146.8,220,293.7]];
 function tone(freq,at,len,vol,type,out,attack){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;
  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+attack);g.gain.linearRampToValueAtTime(0,at+len);o.connect(g);g.connect(out);o.start(at);o.stop(at+len)}
+const TRACKS={space:'Space drift',arcade:'Arcade',lofi:'Lo-fi chill',show:'Showdown'};
+function loop(at){const t=pref.track;
+ if(t==='arcade'){[523,659,784,659,587,740,880,740,440,523,659,523,494,587,784,587].forEach((f,i)=>{tone(f,at+i*.18,.16,.035,'square',musicGain,.01);if(i%4===0)tone(f/4,at+i*.18,.5,.09,'triangle',musicGain,.01)});return 2.88}
+ if(t==='lofi'){[[174.6,220,261.6,329.6],[164.8,196,246.9,293.7]].forEach((c,k)=>c.forEach((f,i)=>tone(f,at+k*3.2+i*.04,3,.035,'triangle',musicGain,.05)));
+  for(let i=0;i<8;i++){tone(i%2?180:65,at+i*.8,.18,i%2?.05:.14,'sine',musicGain,.005);tone(3000,at+i*.8+.4,.04,.008,'square',musicGain,.002)}return 6.4}
+ for(let i=0;i<16;i++){const f=[73.4,73.4,87.3,65.4][Math.floor(i/4)];tone(f,at+i*.25,.22,.07,'sawtooth',musicGain,.01);if(i%8===6)tone(f*6,at+i*.25,.45,.03,'square',musicGain,.02)}return 4}
 function drift(){if(!ac||ac.state!=='running'||!pref.music||ac.currentTime<nextChord-1)return;
+ if(pref.track&&pref.track!=='space'){const at=Math.max(ac.currentTime,nextChord);nextChord=at+loop(at);return}
  const at=Math.max(ac.currentTime,nextChord-3);
  for(const f of CHORDS[chordNo%4]){tone(f,at,11,.05,'sine',musicGain,3);tone(f*1.004,at,11,.02,'triangle',musicGain,4)}
  tone(CHORDS[chordNo%4][3]*2,at+2+Math.random()*4,3,.015,'sine',musicGain,.5);
@@ -325,10 +332,19 @@ function wake(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;i
 document.addEventListener('pointerdown',e=>{wake();if(ac&&pref.taps&&e.target.closest('button'))tone(520,ac.currentTime,.09,.12,'triangle',ac.destination,.005)},true);
 document.addEventListener('click',wake,true);
 document.addEventListener('visibilitychange',()=>{if(ac&&document.hidden)ac.suspend()});
-const toggles=document.createElement('div');toggles.id='snd';
-for(const[key,label]of[['music','Music'],['taps','Taps']]){const b=document.createElement('button');
- const paint=()=>{b.textContent=`${label} ${pref[key]?'on':'off'}`;b.setAttribute('aria-pressed',pref[key])};
- b.onclick=()=>{pref[key]=!pref[key];paint();try{localStorage.setItem('rival-sound',JSON.stringify(pref))}catch(e){}
-  if(key==='music'&&musicGain){musicGain.gain.value=pref.music?1:0;drift()}};
- paint();toggles.append(b)}
-document.querySelector('header').after(toggles);
+const savePref=()=>{try{localStorage.setItem('rival-sound',JSON.stringify(pref))}catch(e){}};
+function restart(){wake();if(!ac)return;musicGain.disconnect();musicGain=ac.createGain();musicGain.gain.value=pref.music?1:0;musicGain.connect(ac.destination);nextChord=0;drift()}
+const modal=document.createElement('div');modal.id='modal';modal.hidden=true;document.body.append(modal);
+function settings(){modal.textContent='';modal.hidden=false;const box=document.createElement('div');box.setAttribute('role','dialog');box.setAttribute('aria-label','Settings');modal.append(box);
+ const add=(text,on,fn)=>{const b=document.createElement('button');b.textContent=text;if(on)b.className='on';b.onclick=fn;box.append(b)};
+ const head=t=>{const h=document.createElement('h3');h.textContent=t;box.append(h)};
+ head('Settings');
+ for(const[key,label]of[['music','Music'],['taps','Button sounds']])add(`${label}: ${pref[key]?'on':'off'}`,false,()=>{pref[key]=!pref[key];savePref();if(key==='music')restart();settings()});
+ head('Background track');
+ for(const[k,n]of Object.entries(TRACKS))add(n,(pref.track||'space')===k,()=>{pref.track=k;pref.music=true;savePref();restart();settings()});
+ add('Done',false,()=>modal.hidden=true)}
+modal.onclick=e=>{if(e.target===modal)modal.hidden=true};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.hidden=true});
+const gear=document.createElement('button');gear.id='gear';gear.setAttribute('aria-label','Settings');gear.onclick=settings;
+gear.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
+document.querySelector('header').append(gear);

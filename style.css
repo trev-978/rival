@@ -60,6 +60,12 @@ button:disabled{opacity:.35}
 .sub{display:flex;gap:6px}
 .sub button{text-align:center}
 #app .sub button.on{background:var(--hot);color:#17143a}
-#snd{display:flex;justify-content:flex-end;gap:8px;max-width:460px;margin:auto;padding:0 20px}
-#snd button{width:auto;font-size:.75rem;padding:6px 12px;margin:0;border-radius:20px}
 nav{z-index:20}
+#streak{margin-left:auto;margin-right:10px}
+#gear{width:auto;margin:0;padding:8px;border-radius:50%;line-height:0}
+#modal{position:fixed;inset:0;z-index:30;background:#0009;display:flex;align-items:center;justify-content:center;padding:20px}
+#modal[hidden]{display:none}
+#modal>div{background:var(--bg);border:2px solid #8f89ff;border-radius:26px;padding:18px;width:100%;max-width:340px;max-height:85vh;overflow:auto}
+#modal button{text-align:center;padding:11px}
+#modal button.on{background:var(--hot);color:#17143a}
+#modal h3{margin:6px 0}
