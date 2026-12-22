@@ -1,0 +1,104 @@
+const app=document.getElementById('app'),nav=document.getElementById('nav');
+const MODES={price:'Price check',hl:'Higher or lower',who:'Mystery person',math:'Quick math',react:'Reaction time'};
+const db=SUPABASE_URL&&SUPABASE_KEY?supabase.createClient(SUPABASE_URL,SUPABASE_KEY):null;
+let me=null,mine=[],tab='Play',timer=null;
+const dayStr=(back=0)=>{const d=new Date();d.setDate(d.getDate()-back);return d.toLocaleDateString('en-CA')};
+let today=dayStr(),dayNo=Math.floor(Date.parse(today)/864e5);
+function el(tag,text='',cls,fn){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;app.append(e);return e}
+function row(a,b){const r=el('div','','row');for(const t of[a,b]){const s=document.createElement('span');s.textContent=t;r.append(s)}return r}
+function input(ph,type='text'){const i=el('input');i.placeholder=ph;i.type=type;i.setAttribute('aria-label',ph);return i}
+const clear=()=>{clearTimeout(timer);app.textContent=''};
+const pick=(a,n)=>Array.from({length:n},(_,i)=>a[(dayNo*n+i)%a.length]);
+const mineToday=m=>mine.find(s=>s.day===today&&s.mode===m);
+const avg=a=>a.length?Math.round(a.reduce((t,s)=>t+s.score,0)/a.length):0;
+const local=()=>{try{return JSON.parse(localStorage.getItem('rival'))||[]}catch(e){return[]}};
+function streak(){const d=new Set(mine.map(s=>s.day));let i=d.has(today)?0:1,n=0;while(d.has(dayStr(i))){n++;i++}return n}
+
+async function save(mode,score){
+  const r={day:today,mode,score};
+  if(me){const{error}=await db.from('scores').insert({...r,user_id:me.id});
+    if(error&&error.code!=='23505'){clear();el('p','Could not save your score. Check your connection.');el('button','Try saving again','hot',()=>save(mode,score));return}}
+  mine.push(r);if(!me)try{localStorage.setItem('rival',JSON.stringify(mine))}catch(e){}
+  result(mode);
+}
+function result(m){
+  clear();const s=mineToday(m).score,past=mine.filter(x=>x.mode===m&&x.day!==today);
+  el('h2',MODES[m]);el('p',s+' / 100','big');
+  if(past.length)el('p',s>=avg(past)?`Beat your average of ${avg(past)}.`:`Under your average of ${avg(past)}.`);
+  const b=el('button','Challenge a friend','hot',async()=>{
+    const text=`I scored ${s} in ${MODES[m]} on RIVAL today. Beat me.`,url=location.origin+location.pathname+(me?'?add='+me.username:'');
+    try{if(navigator.share)await navigator.share({text,url});else{await navigator.clipboard.writeText(text+' '+url);b.textContent='Copied'}}catch(e){}});
+  el('button','Play another mode','',()=>go('Play'));
+  header();
+}
+const play={
+ price(){const items=pick(PRICES,3);let n=0,t=0;(function ask(){clear();const[name,p]=items[n];el('h2',name);el('p',`Item ${n+1} of 3. Guess the US price in dollars.`);const i=input('Your guess','number');
+  el('button','Lock it in','hot',()=>{if(i.value==='')return;t+=Math.max(0,100*(1-Math.abs(i.value-p)/p));++n<3?ask():save('price',Math.round(t/3))})})()},
+ hl(){const q=pick(PAIRS,5);let n=0,c=0;(function ask(){clear();const[a,x,b,y]=q[n];el('h2',`Which number is bigger? (${n+1} of 5)`);
+  for(const[t,w]of[[a,x>y],[b,y>x]])el('button',t,'',()=>{c+=w;++n<5?ask():save('hl',c*20)})})()},
+ who(){const[name,clues]=pick(PEOPLE,1)[0],last=name.split(' ').pop().toLowerCase();let n=1;(function ask(){clear();el('h2','Who am I?');clues.slice(0,n).forEach(c=>el('p',c));const i=input('Last name');
+  el('button','Guess','hot',()=>{const g=i.value.trim().toLowerCase();if(!g)return;if(g===last||g===name.toLowerCase())return save('who',120-n*20);if(n===5)return save('who',0);n++;ask()})})()},
+ math(){let n=0,c=0,s=dayNo;const r=()=>(s=(s*48271)%2147483647)%18+3,start=Date.now();(function ask(){clear();const a=r(),b=r();el('h2',`${a} × ${b} (${n+1} of 8)`);const i=input('Answer','number');i.focus();
+  const next=()=>{if(i.value==='')return;c+=+i.value===a*b;if(++n<8)return ask();const secs=(Date.now()-start)/1000;save('math',Math.max(0,Math.round(c*12.5-Math.max(0,secs-30))))};
+  el('button','Next','hot',next);i.onkeydown=e=>{if(e.key==='Enter')next()}})()},
+ react(){clear();el('h2','Tap when it says GO');let t0=0,on=false;const b=el('button','Tap to start','hot',()=>{if(!on){on=true;b.textContent='Wait…';timer=setTimeout(()=>{t0=performance.now();b.textContent='GO'},1500+Math.random()*3000)}
+  else save('react',t0?Math.max(0,Math.min(100,Math.round((600-(performance.now()-t0))/4))):0)});b.style.height='240px';b.style.fontSize='2rem'}
+};
+const views={
+ Play(){el('p','Same challenges for everyone. One try each, every day.');for(const m in MODES){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):play[m]())}},
+ Stats(){if(!mine.length)return el('p','Play a mode to start your stats.');
+  const list=Object.keys(MODES).map(m=>[m,mine.filter(s=>s.mode===m)]).filter(x=>x[1].length).sort((a,b)=>avg(b[1])-avg(a[1]));
+  el('h2','Your game');row('Strongest',MODES[list[0][0]]);if(list.length>1)row('Needs work',MODES[list.at(-1)[0]]);
+  for(const[m,a]of list)row(MODES[m],`avg ${avg(a)}, best ${Math.max(...a.map(s=>s.score))}`);
+  el('h2','Past scores');[...mine].sort((a,b)=>b.day.localeCompare(a.day)).slice(0,20).forEach(s=>row(`${s.day} ${MODES[s.mode]}`,s.score))},
+ async Friends(){
+  if(!db)return el('p','Friends need the database. Follow step 1 in the README.');
+  if(!me)return el('p','Sign in on the Me tab to add friends.');
+  el('p','Loading…');
+  const f=await db.from('friends').select('*');if(tab!=='Friends')return;if(f.error){clear();return el('p','Could not load friends. Try again.')}
+  const ids=f.data.map(x=>x.requester===me.id?x.addressee:x.requester);
+  const[p,s]=await Promise.all([db.from('profiles').select('*').in('id',ids),db.from('scores').select('*').in('user_id',ids).order('day',{ascending:false}).limit(1000)]);
+  if(tab!=='Friends')return;clear();if(p.error||s.error)return el('p','Could not load friends. Try again.');
+  const name=id=>p.data.find(x=>x.id===id)?.username||'player';
+  const i=input('Friend’s username');i.value=new URLSearchParams(location.search).get('add')||'';
+  el('button','Send friend request','hot',async()=>{const u=await db.from('profiles').select('id').eq('username',i.value.trim().toLowerCase()).maybeSingle();
+    if(!u.data||u.data.id===me.id)return alert('No player with that username.');
+    const{error}=await db.from('friends').insert({requester:me.id,addressee:u.data.id});alert(error?'Already requested, or it failed.':'Request sent.')});
+  const friends=[];
+  for(const x of f.data){const other=x.requester===me.id?x.addressee:x.requester;
+    if(x.accepted)friends.push(other);
+    else if(x.addressee===me.id)el('button',`Accept ${name(other)}`,'hot',async()=>{await db.from('friends').update({accepted:true}).match({requester:other,addressee:me.id});go('Friends')});
+    else el('p',`Waiting on ${name(other)}.`)}
+  if(!friends.length)return el('p','No friends yet. Add one and start a rivalry.');
+  const week=dayStr(6),total=a=>a.filter(x=>x.day>=week).reduce((t,x)=>t+x.score,0);
+  el('h2','Last 7 days');[['You',total(mine)],...friends.map(id=>[name(id),total(s.data.filter(x=>x.user_id===id))])].sort((a,b)=>b[1]-a[1]).forEach(([n,t],k)=>row(`${k+1}. ${n}`,t));
+  for(const id of friends){const theirs=s.data.filter(x=>x.user_id===id);let w=0,l=0;
+    for(const t of theirs){const y=mine.find(m=>m.day===t.day&&m.mode===t.mode);if(y){w+=y.score>t.score;l+=y.score<t.score}}
+    el('h2',`You ${w}, ${name(id)} ${l}`);
+    for(const t of theirs.filter(x=>x.day===today))row(MODES[t.mode],mineToday(t.mode)?`them ${t.score}, you ${mineToday(t.mode).score}`:'Play to reveal');
+    el('button',`Remove ${name(id)}`,'',async()=>{if(!confirm('Remove this friend?'))return;await db.from('friends').delete().or(`requester.eq.${id},addressee.eq.${id}`);go('Friends')})}
+ },
+ Me(){
+  if(!db)return el('p','You are playing as a guest. Scores stay on this device.');
+  if(me){el('h2',me.username);row('Day streak',streak());row('Rounds played',mine.length);el('button','Sign out','',async()=>{await db.auth.signOut();location.reload()});return}
+  el('h2','Sign in');const e=input('Email','email'),p=input('Password (6+ characters)','password');
+  const auth=fn=>async()=>{const{data,error}=await db.auth[fn]({email:e.value,password:p.value});if(error)return alert(error.message);if(!data.session)return alert('Check your email to confirm, then sign in.');location.reload()};
+  el('button','Sign in','hot',auth('signInWithPassword'));el('button','Create account','',auth('signUp'))}
+};
+function header(){document.getElementById('streak').textContent=streak()?`🔥 ${streak()} day streak`:''}
+function go(t){tab=t;if(dayStr()!==today)return location.reload();clear();views[t]();header();
+  nav.textContent='';for(const n in views){const b=document.createElement('button');b.textContent=n;if(n===t)b.className='on';b.onclick=()=>go(n);nav.append(b)}}
+function username(user){clear();el('h2','Pick a username');const i=input('3 to 16 letters, numbers or _');
+  el('button','Save username','hot',async()=>{const u=i.value.trim().toLowerCase();if(!/^[a-z0-9_]{3,16}$/.test(u))return alert('Use 3 to 16 letters, numbers or _.');
+    const{error}=await db.from('profiles').insert({id:user.id,username:u});error?alert('That name is taken, or saving failed.'):location.reload()})}
+(async()=>{
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+  if(db){const{data}=await db.auth.getSession(),user=data.session?.user;
+    if(user){const p=await db.from('profiles').select('*').eq('id',user.id).maybeSingle();
+      if(p.error)return app.textContent='Could not connect. Reload to try again.';
+      if(!p.data)return username(user);me=p.data;
+      const s=await db.from('scores').select('*').eq('user_id',me.id).order('day',{ascending:false}).limit(1000);
+      if(s.error)return app.textContent='Could not load scores. Reload to try again.';mine=s.data}}
+  if(!me)mine=local();
+  go(new URLSearchParams(location.search).has('add')?(me?'Friends':'Me'):'Play');
+})();
