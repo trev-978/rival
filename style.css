@@ -11,6 +11,21 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
 .hot{background:var(--hot);color:#17143a;text-align:center}
 .big{font-size:3rem;font-weight:800;color:var(--gold);margin:0}
 .row{display:flex;justify-content:space-between;border-bottom:1px solid #46417f;padding:9px 0;gap:12px}
-nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
-nav button{text-align:center;margin:0;border-radius:0}
-nav .on{color:var(--hot)}
+nav{position:fixed;bottom:12px;left:12px;right:12px;max-width:436px;margin:auto;display:flex;background:#27235ae6;border-radius:30px;padding:5px;touch-action:none;user-select:none;margin-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;position:relative;background:none;text-align:center;margin:0;padding:12px 0}
+nav .on{color:#17143a}
+.bubble{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:26px;background:var(--hot);transition:transform .18s ease-out}
+.count{color:var(--gold);font-weight:800;margin:4px 0}
+html{background:var(--bg)}
+body{background:transparent}
+body::before,body::after{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background-image:radial-gradient(1.5px 1.5px at 20px 30px,#fff,#0000),radial-gradient(1px 1px at 90px 120px,#cfd0ff,#0000),radial-gradient(1px 1px at 160px 60px,#fff,#0000);background-size:200px 200px;animation:drift 40s linear infinite}
+body::after{background-size:310px 310px;opacity:.5;animation-duration:100s}
+@keyframes drift{to{background-position:0 600px,0 600px,0 600px}}
+body::after{animation-name:drift2}
+@keyframes drift2{to{background-position:0 930px,0 930px,0 930px}}
+#app>*{animation:in .3s ease-out}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+#app button{transition:transform .12s,filter .12s}
+#app button:hover{filter:brightness(1.15)}
+#app button:active{transform:scale(.95)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

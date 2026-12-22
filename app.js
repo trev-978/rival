@@ -21,9 +21,25 @@ async function save(mode,score){
   mine.push(r);if(!me)try{localStorage.setItem('rival',JSON.stringify(mine))}catch(e){}
   result(mode);
 }
+const INFO={
+price:['Guess the US price of 3 everyday products.','A Stanley tumbler. You type 40.','Each item: 100 minus the percent you are off (never below 0). Your score is the average of the 3.'],
+hl:['Pick the bigger number in 5 matchups.','"Moons of Mars" or "Moons of Earth"? Tap Mars.','20 points for each correct pick.'],
+who:['Name a famous person from up to 5 clues. Each wrong guess reveals another.','"I was born in Germany." You type a last name.','First clue 100, then 80, 60, 40, 20. Miss all 5 and you get 0.'],
+math:['Solve 8 multiplication problems as fast as you can.','7 × 8. You type 56.','12.5 points per correct answer, minus 1 point for each second over 30.'],
+react:['Tap once to start, wait, then tap the moment you see GO.','The button says "Wait…", then "GO". Tap!','200 ms or faster is 100. 400 ms is 50. 600 ms or slower, or tapping early, is 0.']};
+function intro(m){clear();const[how,ex,sc]=INFO[m];el('h2',MODES[m]);
+ for(const[t,x]of[['How it works',how],['Example',ex],['Scoring',sc]]){el('h3',t);el('p',x)}
+ el('p','You get one try today.','count');el('button','Start','hot',()=>play[m]());el('button','Back','',()=>go('Play'))}
+const detail=()=>{try{return JSON.parse(localStorage.getItem('rival-d-'+today))||{}}catch(e){return{}}};
+const memo={};
+function keep(k,v){memo[k]=v;try{localStorage.setItem('rival-d-'+today,JSON.stringify({...detail(),...memo}))}catch(e){}}
+function extras(m){const d={...detail(),...memo};
+ if(m==='price'){el('h3','Answers');pick(PRICES,3).forEach(([n,p],i)=>{el('p',n);row('About $'+p,d.price?'You said $'+d.price[i]:'')})}
+ if(m==='react'&&d.react!==undefined){if(d.react===null)return el('p','You tapped too early.');const t=d.react;
+  el('p',t+' ms','big');el('p',(t<220?'Lightning fast.':t<270?'Fast.':t<350?'About average.':'On the slow side.')+` That is ${(t/1000).toFixed(2)} seconds.`)}}
 function result(m){
   clear();const s=mineToday(m).score,past=mine.filter(x=>x.mode===m&&x.day!==today);
-  el('h2',MODES[m]);el('p',s+' / 100','big');
+  el('h2',MODES[m]);el('p',s+' / 100','big');extras(m);
   if(past.length)el('p',s>=avg(past)?`Beat your average of ${avg(past)}.`:`Under your average of ${avg(past)}.`);
   const b=el('button','Challenge a friend','hot',async()=>{
     const text=`I scored ${s} in ${MODES[m]} on RIVAL today. Beat me.`,url=location.origin+location.pathname+(me?'?add='+me.username:'');
@@ -32,20 +48,20 @@ function result(m){
   header();
 }
 const play={
- price(){const items=pick(PRICES,3);let n=0,t=0;(function ask(){clear();const[name,p]=items[n];el('h2',name);el('p',`Item ${n+1} of 3. Guess the US price in dollars.`);const i=input('Your guess','number');
-  el('button','Lock it in','hot',()=>{if(i.value==='')return;t+=Math.max(0,100*(1-Math.abs(i.value-p)/p));++n<3?ask():save('price',Math.round(t/3))})})()},
- hl(){const q=pick(PAIRS,5);let n=0,c=0;(function ask(){clear();const[a,x,b,y]=q[n];el('h2',`Which number is bigger? (${n+1} of 5)`);
+ price(){const items=pick(PRICES,3);let n=0,t=0,g=[];(function ask(){clear();const[name,p]=items[n];el('h2',name);el('p',`${n+1} of 3`,'count');el('p','Guess the US price in dollars.');const i=input('Your guess','number');
+  el('button','Lock it in','hot',()=>{if(i.value==='')return;g.push(+i.value);t+=Math.max(0,100*(1-Math.abs(i.value-p)/p));if(++n<3)return ask();keep('price',g);save('price',Math.round(t/3))})})()},
+ hl(){const q=pick(PAIRS,5);let n=0,c=0;(function ask(){clear();const[a,x,b,y]=q[n];el('h2','Which number is bigger?');el('p',`${n+1} of 5`,'count');
   for(const[t,w]of[[a,x>y],[b,y>x]])el('button',t,'',()=>{c+=w;++n<5?ask():save('hl',c*20)})})()},
- who(){const[name,clues]=pick(PEOPLE,1)[0],last=name.split(' ').pop().toLowerCase();let n=1;(function ask(){clear();el('h2','Who am I?');clues.slice(0,n).forEach(c=>el('p',c));const i=input('Last name');
+ who(){const[name,clues]=pick(PEOPLE,1)[0],last=name.split(' ').pop().toLowerCase();let n=1;(function ask(){clear();el('h2','Who am I?');el('p',`Clue ${n} of 5`,'count');clues.slice(0,n).forEach(c=>el('p',c));const i=input('Last name');
   el('button','Guess','hot',()=>{const g=i.value.trim().toLowerCase();if(!g)return;if(g===last||g===name.toLowerCase())return save('who',120-n*20);if(n===5)return save('who',0);n++;ask()})})()},
- math(){let n=0,c=0,s=dayNo;const r=()=>(s=(s*48271)%2147483647)%18+3,start=Date.now();(function ask(){clear();const a=r(),b=r();el('h2',`${a} × ${b} (${n+1} of 8)`);const i=input('Answer','number');i.focus();
+ math(){let n=0,c=0,s=dayNo;const r=()=>(s=(s*48271)%2147483647)%18+3,start=Date.now();(function ask(){clear();const a=r(),b=r();el('h2',`${a} × ${b}`);el('p',`${n+1} of 8`,'count');const i=input('Answer','number');i.focus();
   const next=()=>{if(i.value==='')return;c+=+i.value===a*b;if(++n<8)return ask();const secs=(Date.now()-start)/1000;save('math',Math.max(0,Math.round(c*12.5-Math.max(0,secs-30))))};
   el('button','Next','hot',next);i.onkeydown=e=>{if(e.key==='Enter')next()}})()},
  react(){clear();el('h2','Tap when it says GO');let t0=0,on=false;const b=el('button','Tap to start','hot',()=>{if(!on){on=true;b.textContent='Wait…';timer=setTimeout(()=>{t0=performance.now();b.textContent='GO'},1500+Math.random()*3000)}
-  else save('react',t0?Math.max(0,Math.min(100,Math.round((600-(performance.now()-t0))/4))):0)});b.style.height='240px';b.style.fontSize='2rem'}
+  else{const ms=t0?Math.round(performance.now()-t0):null;keep('react',ms);save('react',ms===null?0:Math.max(0,Math.min(100,Math.round((600-ms)/4))))}});b.style.height='240px';b.style.fontSize='2rem'}
 };
 const views={
- Play(){el('p','Same challenges for everyone. One try each, every day.');for(const m in MODES){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):play[m]())}},
+ Play(){el('p','Same challenges for everyone. One try each, every day.');for(const m in MODES){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Stats(){if(!mine.length)return el('p','Play a mode to start your stats.');
   const list=Object.keys(MODES).map(m=>[m,mine.filter(s=>s.mode===m)]).filter(x=>x[1].length).sort((a,b)=>avg(b[1])-avg(a[1]));
   el('h2','Your game');row('Strongest',MODES[list[0][0]]);if(list.length>1)row('Needs work',MODES[list.at(-1)[0]]);
@@ -86,8 +102,16 @@ const views={
   el('button','Sign in','hot',auth('signInWithPassword'));el('button','Create account','',auth('signUp'))}
 };
 function header(){document.getElementById('streak').textContent=streak()?`🔥 ${streak()} day streak`:''}
-function go(t){tab=t;if(dayStr()!==today)return location.reload();clear();views[t]();header();
-  nav.textContent='';for(const n in views){const b=document.createElement('button');b.textContent=n;if(n===t)b.className='on';b.onclick=()=>go(n);nav.append(b)}}
+const tabs=Object.keys(views),bubble=document.createElement('div');bubble.className='bubble';nav.append(bubble);
+const btns=tabs.map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=e=>{if(e.detail===0)go(n)};nav.append(b);return b});
+const slide=i=>{bubble.style.transform=`translateX(${i*100}%)`;btns.forEach((b,k)=>b.classList.toggle('on',k===Math.round(i)))};
+const at=e=>{const r=nav.getBoundingClientRect();return Math.max(0,Math.min(tabs.length-1,(e.clientX-r.left)/r.width*tabs.length-.5))};
+let drag=false;
+nav.onpointerdown=e=>{drag=true;nav.setPointerCapture(e.pointerId);slide(at(e))};
+nav.onpointermove=e=>{if(drag)slide(at(e))};
+nav.onpointerup=e=>{if(!drag)return;drag=false;go(tabs[Math.round(at(e))])};
+nav.onpointercancel=()=>{drag=false;slide(tabs.indexOf(tab))};
+function go(t){tab=t;if(dayStr()!==today)return location.reload();clear();views[t]();header();slide(tabs.indexOf(t))}
 function username(user){clear();el('h2','Pick a username');const i=input('3 to 16 letters, numbers or _');
   el('button','Save username','hot',async()=>{const u=i.value.trim().toLowerCase();if(!/^[a-z0-9_]{3,16}$/.test(u))return alert('Use 3 to 16 letters, numbers or _.');
     const{error}=await db.from('profiles').insert({id:user.id,username:u});error?alert('That name is taken, or saving failed.'):location.reload()})}
