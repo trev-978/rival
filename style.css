@@ -69,3 +69,4 @@ nav{z-index:20}
 #modal button{text-align:center;padding:11px}
 #modal button.on{background:var(--hot);color:#17143a}
 #modal h3{margin:6px 0}
+#modal button.done{background:var(--gold);color:#17143a;border-radius:30px;margin-top:20px}

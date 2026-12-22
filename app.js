@@ -189,7 +189,7 @@ function shareDay(){const c=document.createElement('canvas');c.width=c.height=10
  clear();el('p','Press and hold (or right-click) to save your card.');const img=el('img');img.src=url;img.alt='Your score card';img.style.width='100%';el('button','Back','teal',()=>go('Play'))}
 
 const views={
- Play(){el('p','Version 14','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 15','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const m in MODES)el('button',MODES[m],'',()=>{clear();intro(m,'practice')})},
@@ -309,13 +309,13 @@ checkUpdate();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 
 // Sound: "Space drift" pads and button taps, generated in code
-const pref={music:true,taps:true};
+const pref={music:true,taps:true,track:'lofi'};
 try{Object.assign(pref,JSON.parse(localStorage.getItem('rival-sound')))}catch(e){}
 let ac=null,musicGain=null,nextChord=0,chordNo=0;
 const CHORDS=[[110,164.8,261.6,329.6],[87.3,130.8,220,329.6],[130.8,196,246.9,392],[98,146.8,220,293.7]];
 function tone(freq,at,len,vol,type,out,attack){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=freq;
  g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(vol,at+attack);g.gain.linearRampToValueAtTime(0,at+len);o.connect(g);g.connect(out);o.start(at);o.stop(at+len)}
-const TRACKS={space:'Space drift',arcade:'Arcade',lofi:'Lo-fi chill',show:'Showdown'};
+const TRACKS={lofi:'Lo-fi chill',space:'Space drift',arcade:'Arcade',show:'Showdown'};
 function loop(at){const t=pref.track;
  if(t==='arcade'){[523,659,784,659,587,740,880,740,440,523,659,523,494,587,784,587].forEach((f,i)=>{tone(f,at+i*.18,.16,.035,'square',musicGain,.01);if(i%4===0)tone(f/4,at+i*.18,.5,.09,'triangle',musicGain,.01)});return 2.88}
  if(t==='lofi'){[[174.6,220,261.6,329.6],[164.8,196,246.9,293.7]].forEach((c,k)=>c.forEach((f,i)=>tone(f,at+k*3.2+i*.04,3,.035,'triangle',musicGain,.05)));
@@ -342,7 +342,7 @@ function settings(){modal.textContent='';modal.hidden=false;const box=document.c
  for(const[key,label]of[['music','Music'],['taps','Button sounds']])add(`${label}: ${pref[key]?'on':'off'}`,false,()=>{pref[key]=!pref[key];savePref();if(key==='music')restart();settings()});
  head('Background track');
  for(const[k,n]of Object.entries(TRACKS))add(n,(pref.track||'space')===k,()=>{pref.track=k;pref.music=true;savePref();restart();settings()});
- add('Done',false,()=>modal.hidden=true)}
+ add('Done',false,()=>modal.hidden=true);box.lastChild.className='done'}
 modal.onclick=e=>{if(e.target===modal)modal.hidden=true};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.hidden=true});
 const gear=document.createElement('button');gear.id='gear';gear.setAttribute('aria-label','Settings');gear.onclick=settings;
