@@ -34,3 +34,9 @@ h2.title{font-size:2.8rem;line-height:1.1;margin:8px 0 16px}
 .pw input{padding-right:58px}
 #app .pw button{position:absolute;right:6px;top:50%;margin-top:-22px;width:44px;height:44px;padding:0;background:none;text-align:center;opacity:.55}
 #app .pw button.open{opacity:1;background:#46417f}
+.card{background:#27235ae6;border-radius:18px;padding:14px;margin:10px 0}
+.card .row{border:0;padding:4px 0 0;font-size:.9rem}
+.hero{background:linear-gradient(135deg,#5b2bd6,#c92a6d);display:flex;flex-direction:column}
+.hero b{font-size:2.8rem;line-height:1.2}
+.hero progress{width:100%;accent-color:var(--gold)}
+.alert{border:2px solid var(--gold);font-weight:800}
