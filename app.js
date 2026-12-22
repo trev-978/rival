@@ -10,7 +10,13 @@ function input(ph,type='text'){const i=el('input');i.placeholder=ph;i.type=type;
 const clear=()=>{clearTimeout(timer);app.textContent=''};
 const pick=(a,n)=>Array.from({length:n},(_,i)=>a[(dayNo*n+i)%a.length]);
 const mineToday=m=>mine.find(s=>s.day===today&&s.mode===m);
-const avg=a=>a.length?Math.round(a.reduce((t,s)=>t+s.score,0)/a.length):0;
+const r2=n=>Math.round(n*100)/100;
+const avg=a=>a.length?r2(a.reduce((t,s)=>t+s.score,0)/a.length):0;
+// reaction time (ms) to points, straight lines between these marks
+const CURVE=[[150,100],[200,90],[300,65],[500,30],[1000,10],[3000,0]];
+function reactScore(ms){if(ms<=150)return 100;for(let i=1;i<CURVE.length;i++){const[a,x]=CURVE[i-1],[b,y]=CURVE[i];if(ms<=b)return r2(x+(y-x)*(ms-a)/(b-a))}return 0}
+// one correct answer: 12.5 points at 1 s or less, sliding down to 5 at 8 s or more
+const mathPoints=sec=>12.5-7.5*Math.max(0,Math.min(1,(sec-1)/7));
 const local=()=>{try{return JSON.parse(localStorage.getItem('rival'))||[]}catch(e){return[]}};
 function streak(){const d=new Set(mine.map(s=>s.day));let i=d.has(today)?0:1,n=0;while(d.has(dayStr(i))){n++;i++}return n}
 
@@ -25,9 +31,9 @@ const INFO={
 price:['Guess the US price of 3 everyday products.','A Stanley tumbler. You type 40.','Each item: 100 minus the percent you are off (never below 0). Your score is the average of the 3.'],
 hl:['Pick the bigger number in 5 matchups.','"Moons of Mars" or "Moons of Earth"? Tap Mars.','20 points for each correct pick.'],
 who:['Name a famous person from up to 5 clues. Each wrong guess reveals another.','"I was born in Germany." You type a last name.','First clue 100, then 80, 60, 40, 20. Miss all 5 and you get 0.'],
-math:['Solve 8 multiplication problems as fast as you can.','7 × 8. You type 56.','12.5 points per correct answer, minus 1 point for each second over 30.'],
-react:['Tap once to start, wait, then tap the moment you see GO.','The button says "Wait…", then "GO". Tap!','200 ms or faster is 100. 400 ms is 50. 600 ms or slower, or tapping early, is 0.']};
-function intro(m){clear();const[how,ex,sc]=INFO[m];el('h2',MODES[m]);
+math:['Solve 8 multiplication problems as fast as you can.','7 × 8. You type 56.','Each correct answer is worth 5 to 12.5 points. Answer in 1 second for all 12.5; it drops steadily to 5 at 8 seconds. Wrong answers get 0.'],
+react:['Tap once to start, wait, then tap the moment you see GO.','The button says "Wait…", then "GO". Tap!','Every millisecond counts. 150 ms or faster: 100. 200 ms: 90. 300 ms: 65. 500 ms: 30. 1 second: 10. 3 seconds or more, or tapping early: 0. Times in between score in between.']};
+function intro(m){clear();const[how,ex,sc]=INFO[m];el('h2',MODES[m],'title');
  for(const[t,x]of[['How it works',how],['Example',ex],['Scoring',sc]]){el('h3',t);el('p',x)}
  el('p','You get one try today.','count');el('button','Start','hot',()=>play[m]());el('button','Back','',()=>go('Play'))}
 const detail=()=>{try{return JSON.parse(localStorage.getItem('rival-d-'+today))||{}}catch(e){return{}}};
@@ -49,16 +55,16 @@ function result(m){
 }
 const play={
  price(){const items=pick(PRICES,3);let n=0,t=0,g=[];(function ask(){clear();const[name,p]=items[n];el('h2',name);el('p',`${n+1} of 3`,'count');el('p','Guess the US price in dollars.');const i=input('Your guess','number');
-  el('button','Lock it in','hot',()=>{if(i.value==='')return;g.push(+i.value);t+=Math.max(0,100*(1-Math.abs(i.value-p)/p));if(++n<3)return ask();keep('price',g);save('price',Math.round(t/3))})})()},
+  el('button','Lock it in','hot',()=>{if(i.value==='')return;g.push(+i.value);t+=Math.max(0,100*(1-Math.abs(i.value-p)/p));if(++n<3)return ask();keep('price',g);save('price',r2(t/3))})})()},
  hl(){const q=pick(PAIRS,5);let n=0,c=0;(function ask(){clear();const[a,x,b,y]=q[n];el('h2','Which number is bigger?');el('p',`${n+1} of 5`,'count');
   for(const[t,w]of[[a,x>y],[b,y>x]])el('button',t,'',()=>{c+=w;++n<5?ask():save('hl',c*20)})})()},
  who(){const[name,clues]=pick(PEOPLE,1)[0],last=name.split(' ').pop().toLowerCase();let n=1;(function ask(){clear();el('h2','Who am I?');el('p',`Clue ${n} of 5`,'count');clues.slice(0,n).forEach(c=>el('p',c));const i=input('Last name');
   el('button','Guess','hot',()=>{const g=i.value.trim().toLowerCase();if(!g)return;if(g===last||g===name.toLowerCase())return save('who',120-n*20);if(n===5)return save('who',0);n++;ask()})})()},
- math(){let n=0,c=0,s=dayNo;const r=()=>(s=(s*48271)%2147483647)%18+3,start=Date.now();(function ask(){clear();const a=r(),b=r();el('h2',`${a} × ${b}`);el('p',`${n+1} of 8`,'count');const i=input('Answer','number');i.focus();
-  const next=()=>{if(i.value==='')return;c+=+i.value===a*b;if(++n<8)return ask();const secs=(Date.now()-start)/1000;save('math',Math.max(0,Math.round(c*12.5-Math.max(0,secs-30))))};
+ math(){let n=0,total=0,seed=dayNo;const r=()=>(seed=(seed*48271)%2147483647)%18+3;(function ask(){clear();const a=r(),b=r();el('h2',`${a} × ${b}`);el('p',`${n+1} of 8`,'count');const i=input('Answer','number');i.focus();const t0=performance.now();let done=false;
+  const next=()=>{if(done||i.value==='')return;done=true;if(+i.value===a*b)total+=mathPoints((performance.now()-t0)/1000);if(++n<8)return ask();save('math',r2(total))};
   el('button','Next','hot',next);i.onkeydown=e=>{if(e.key==='Enter')next()}})()},
  react(){clear();el('h2','Tap when it says GO');let t0=0,on=false;const b=el('button','Tap to start','hot',()=>{if(!on){on=true;b.textContent='Wait…';timer=setTimeout(()=>{t0=performance.now();b.textContent='GO'},1500+Math.random()*3000)}
-  else{const ms=t0?Math.round(performance.now()-t0):null;keep('react',ms);save('react',ms===null?0:Math.max(0,Math.min(100,Math.round((600-ms)/4))))}});b.style.height='240px';b.style.fontSize='2rem'}
+  else{const ms=t0?Math.round(performance.now()-t0):null;keep('react',ms);save('react',ms===null?0:reactScore(ms))}});b.style.height='240px';b.style.fontSize='2rem'}
 };
 const views={
  Play(){el('p','Same challenges for everyone. One try each, every day.');for(const m in MODES){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
@@ -86,7 +92,7 @@ const views={
     else if(x.addressee===me.id)el('button',`Accept ${name(other)}`,'hot',async()=>{await db.from('friends').update({accepted:true}).match({requester:other,addressee:me.id});go('Friends')});
     else el('p',`Waiting on ${name(other)}.`)}
   if(!friends.length)return el('p','No friends yet. Add one and start a rivalry.');
-  const week=dayStr(6),total=a=>a.filter(x=>x.day>=week).reduce((t,x)=>t+x.score,0);
+  const week=dayStr(6),total=a=>r2(a.filter(x=>x.day>=week).reduce((t,x)=>t+x.score,0));
   el('h2','Last 7 days');[['You',total(mine)],...friends.map(id=>[name(id),total(s.data.filter(x=>x.user_id===id))])].sort((a,b)=>b[1]-a[1]).forEach(([n,t],k)=>row(`${k+1}. ${n}`,t));
   for(const id of friends){const theirs=s.data.filter(x=>x.user_id===id);let w=0,l=0;
     for(const t of theirs){const y=mine.find(m=>m.day===t.day&&m.mode===t.mode);if(y){w+=y.score>t.score;l+=y.score<t.score}}
@@ -99,6 +105,10 @@ const views={
   if(me){el('h2',me.username);row('Day streak',streak());row('Rounds played',mine.length);el('button','Sign out','',async()=>{await db.auth.signOut();location.reload()});return}
   el('h2','Sign in');const e=input('Email','email'),p=input('Password (6+ characters)','password');
   const auth=fn=>async()=>{const{data,error}=await db.auth[fn]({email:e.value,password:p.value});if(error)return alert(error.message);if(!data.session)return alert('Check your email to confirm, then sign in.');location.reload()};
+  const box=document.createElement('div');box.className='pw';p.replaceWith(box);
+  const eye=document.createElement('button');eye.type='button';eye.textContent='👁';eye.setAttribute('aria-label','Show password');
+  eye.onclick=()=>{const show=p.type==='password';p.type=show?'text':'password';eye.classList.toggle('open',show);eye.setAttribute('aria-label',show?'Hide password':'Show password')};
+  box.append(p,eye);
   el('button','Sign in','hot',auth('signInWithPassword'));el('button','Create account','',auth('signUp'))}
 };
 function header(){document.getElementById('streak').textContent=streak()?`🔥 ${streak()} day streak`:''}

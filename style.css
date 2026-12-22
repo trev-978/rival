@@ -29,3 +29,8 @@ body::after{animation-name:drift2}
 #app button:hover{filter:brightness(1.15)}
 #app button:active{transform:scale(.95)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+h2.title{font-size:2.8rem;line-height:1.1;margin:8px 0 16px}
+.pw{position:relative}
+.pw input{padding-right:58px}
+#app .pw button{position:absolute;right:6px;top:50%;margin-top:-22px;width:44px;height:44px;padding:0;background:none;text-align:center;opacity:.55}
+#app .pw button.open{opacity:1;background:#46417f}
