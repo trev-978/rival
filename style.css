@@ -14,7 +14,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
 nav{position:fixed;bottom:12px;left:12px;right:12px;max-width:436px;margin:auto;display:flex;background:#27235ae6;border-radius:30px;padding:5px;touch-action:none;user-select:none;margin-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;position:relative;background:none;text-align:center;margin:0;padding:12px 0}
 nav .on{color:#17143a}
-.bubble{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/4);border-radius:26px;background:var(--hot);transition:transform .18s ease-out}
+.bubble{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/5);border-radius:26px;background:var(--hot);transition:transform .18s ease-out}
 .count{color:var(--gold);font-weight:800;margin:4px 0}
 html{background:var(--bg)}
 body{background:transparent}
@@ -40,3 +40,6 @@ h2.title{font-size:2.8rem;line-height:1.1;margin:8px 0 16px}
 .hero b{font-size:2.8rem;line-height:1.2}
 .hero progress{width:100%;accent-color:var(--gold)}
 .alert{border:2px solid var(--gold);font-weight:800}
+select{font:inherit;color:var(--ink);background:var(--card);border:0;border-radius:14px;padding:14px;width:100%;margin:5px 0}
+.timebar{height:8px;border-radius:8px;background:var(--gold);transform-origin:left;animation:drain linear forwards!important}
+@keyframes drain{to{transform:scaleX(0)}}

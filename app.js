@@ -20,7 +20,12 @@ const mathPoints=sec=>12.5-7.5*Math.max(0,Math.min(1,(sec-1)/7));
 const local=()=>{try{return JSON.parse(localStorage.getItem('rival'))||[]}catch(e){return[]}};
 function streak(){const d=new Set(mine.map(s=>s.day));let i=d.has(today)?0:1,n=0;while(d.has(dayStr(i))){n++;i++}return n}
 
+const realDay=dayNo;let duel=null;
+async function finishDuel(score){const{error}=await db.rpc('battle_finish',{b:duel,s:score});
+  if(error){clear();el('p','Could not save your battle score. Check your connection.');el('button','Try again','hot',()=>finishDuel(score));return}
+  go('Duels')}
 async function save(mode,score){
+  if(duel)return finishDuel(score);
   const r={day:today,mode,score};
   if(me){const{error}=await db.from('scores').insert({...r,user_id:me.id});
     if(error&&error.code!=='23505'){clear();el('p','Could not save your score. Check your connection.');el('button','Try saving again','hot',()=>save(mode,score));return}}
@@ -40,12 +45,13 @@ function intro(m,seen){clear();const[how,ex,sc]=INFO[m];el('h2',MODES[m],'title'
 const dkey=()=>'rival-d-'+today+(me?me.id:'');
 const detail=()=>{try{return JSON.parse(localStorage.getItem(dkey()))||{}}catch(e){return{}}};
 const memo={};
-function keep(k,v){memo[k]=v;try{localStorage.setItem(dkey(),JSON.stringify({...detail(),...memo}))}catch(e){}}
+function keep(k,v){if(duel)return;memo[k]=v;try{localStorage.setItem(dkey(),JSON.stringify({...detail(),...memo}))}catch(e){}}
 function mathQs(){let seed=dayNo;const r=()=>(seed=(seed*48271)%2147483647)%18+3;return Array.from({length:8},()=>[r(),r()])}
 function card(title,a,b){const c=el('div','','card');const h=document.createElement('strong');h.textContent=title;c.append(h,row(a,b))}
 function extras(m){const d={...detail(),...memo},you=(k,i)=>d[k]?'You: '+d[k][i]:'';
  if(m==='react'){if(d.react===null)el('p','You tapped too early.');else if(d.react!==undefined){const t=d.react;el('p',t+' ms','big');el('p',t<220?'Lightning fast.':t<270?'Fast.':t<350?'About average.':'On the slow side.')}return}
  el('h3','Answers');
+ if(['mem','odd','trivia','wild'].includes(m))return(d[m]||[]).forEach(x=>card(...x));
  if(m==='price')pick(PRICES,3).forEach(([n,p],i)=>card(n,'About $'+p,d.price?'You: $'+d.price[i]:''));
  if(m==='hl')pick(PAIRS,5).forEach(([a,x,b,y],i)=>card(x>y?a:b,`${a}: ${x} · ${b}: ${y}`,you('hl',i)));
  if(m==='who')card(pick(PEOPLE,1)[0][0],'Correct answer',d.who?'Your guesses: '+d.who.join(', '):'');
@@ -53,7 +59,7 @@ function extras(m){const d={...detail(),...memo},you=(k,i)=>d[k]?'You: '+d[k][i]
 const dayTotal=(a,day=today)=>r2(a.filter(x=>x.day===day).reduce((t,x)=>t+x.score,0));
 function rank(){if(mine.length<10)return'Rookie';const v=avg(mine);return v>=85?'RIVAL':v>=75?'Diamond':v>=65?'Gold':v>=50?'Silver':'Bronze'}
 function badges(){const days=[...new Set(mine.map(x=>x.day))],has=(m,v)=>mine.some(x=>x.mode===m&&x.score>=v);
- return[['Full House','Play all 5 in one day',days.some(d=>mine.filter(x=>x.day===d).length>=5)],['Perfect Day','Score 500 in a day',days.some(d=>dayTotal(mine,d)>=500)],['Speed Demon','Reaction of 180 ms or faster',has('react',94)],['Brainiac','90+ on Quick math',has('math',90)],['On Fire','7-day streak',streak()>=7],['Dedicated','30-day streak',streak()>=30]]}
+ return[['Full House','Play 5 games in one day',days.some(d=>mine.filter(x=>x.day===d).length>=5)],['Big Day','Score 500 in a day',days.some(d=>dayTotal(mine,d)>=500)],['Speed Demon','Reaction of 180 ms or faster',has('react',94)],['Brainiac','90+ on Quick math',has('math',90)],['On Fire','7-day streak',streak()>=7],['Dedicated','30-day streak',streak()>=30]]}
 async function alertCard(box){if(!me)return;const f=await db.from('friends').select('*').eq('accepted',true);const ids=(f.data||[]).map(x=>x.requester===me.id?x.addressee:x.requester);if(!ids.length)return;
  const[p,s]=await Promise.all([db.from('profiles').select('*').in('id',ids),db.from('scores').select('*').in('user_id',ids).eq('day',today)]);if(p.error||s.error||!box.isConnected)return;
  const top=p.data.map(u=>[u.username,dayTotal(s.data.filter(x=>x.user_id===u.id))]).sort((a,b)=>b[1]-a[1])[0],you=dayTotal(mine);if(!top||!top[1])return;
@@ -82,10 +88,44 @@ const play={
  react(){clear();el('h2','Tap when it says GO');let t0=0,on=false;const b=el('button','Tap to start','hot',()=>{if(!on){on=true;b.textContent='Wait…';timer=setTimeout(()=>{t0=performance.now();b.textContent='GO'},1500+Math.random()*3000)}
   else{const ms=t0?Math.round(performance.now()-t0):null;keep('react',ms);save('react',ms===null?0:reactScore(ms))}});b.style.height='240px';b.style.fontSize='2rem'}
 };
+// batch 2 games
+Object.assign(MODES,{mem:'Memory master',odd:'Odd one out',trivia:'Five second trivia',wild:'Daily wildcard'});
+Object.assign(INFO,{
+mem:['Memorize the digits, then type them back. Each level adds one.','See 4 9 1, then type 491.','12.5 points per level, 8 levels. One miss ends the game.'],
+odd:['Tap the one that does not belong. 5 rounds.','Apple, Banana, Carrot, Grape: tap Carrot.','20 points per correct answer.'],
+trivia:['5 questions, 5 seconds each.','"How many days in a week?" Tap 7.','Correct: 10 points plus up to 10 more for speed. Wrong or too slow: 0.'],
+wild:['A twist that rotates daily: backwards memory, smallest number, or addition sprint. 5 rounds.','Backwards: see 123, type 321.','20 points per correct answer.']});
+const rng=x=>{let s=(x*7919)%2147483647||1;return n=>(s=(s*48271)%2147483647)%n};
+const mix=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=r(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+// odd one is listed last
+const ODD=[['Apple','Banana','Grape','Carrot'],['Mars','Venus','Jupiter','Moon'],['Putter','Wedge','Driver','Racket'],['Shark','Trout','Salmon','Dolphin'],['Copper','Iron','Gold','Glass'],['16','25','36','48'],['7','11','13','15'],['Violin','Cello','Harp','Flute'],['Paris','Tokyo','Cairo','Sydney'],['Python','Java','Ruby','HTML'],['Newton','Joule','Watt','Meter'],['Ohio','Indiana','Michigan','Toronto']];
+const TRIVIA=[['Which planet is largest?','Jupiter','Saturn','Neptune'],['Chemical symbol for gold?','Au','Ag','Gd'],['Players per side in basketball?','5','6','7'],['Who painted the Mona Lisa?','Leonardo da Vinci','Michelangelo','Raphael'],['Largest ocean?','Pacific','Atlantic','Indian'],['One under par in golf?','Birdie','Eagle','Bogey'],['Year of the first Moon landing?','1969','1965','1972'],['Capital of Australia?','Canberra','Sydney','Melbourne'],['Gas plants absorb?','Carbon dioxide','Nitrogen','Helium'],['Sides on a hexagon?','6','7','8'],['Unit of electrical resistance?','Ohm','Volt','Amp'],['Who wrote Romeo and Juliet?','Shakespeare','Dickens','Austen']];
+function recall(key,rounds,len,back,points){const r=rng(dayNo);let n=0,total=0,log=[];
+ (function ask(){clear();const code=Array.from({length:len(n)},()=>r(10)).join(''),want=back?[...code].reverse().join(''):code;
+  el('h2',back?'Remember, then type it backwards':'Remember this');el('p',`${n+1} of ${rounds}`,'count');el('p',code,'big');
+  timer=setTimeout(()=>{clear();el('p',`${n+1} of ${rounds}`,'count');const i=input('Your answer');i.inputMode='numeric';i.focus();
+   el('button','Submit','hot',()=>{const g=i.value.trim();if(!g)return;const ok=g===want;log.push([`Round ${n+1}`,want,'You: '+g]);if(ok)total+=points;
+    if(++n<rounds&&(ok||back))return ask();keep(key,log);save(key,total)})},800+len(n)*500)})()}
+function quiz(key,qs,seconds){const r=rng(dayNo+99);let n=0,total=0,log=[];
+ (function ask(){clear();const[q,answer,opts]=qs[n],t0=performance.now();el('h2',q);el('p',`${n+1} of ${qs.length}`,'count');
+  const next=pick_=>{const ok=pick_===answer;if(ok)total+=seconds?10+10*Math.max(0,1-(performance.now()-t0)/(seconds*1000)):20;
+   log.push([q,answer,'You: '+(pick_||'out of time')]);if(++n<qs.length)return ask();keep(key,log);save(key,r2(total))};
+  for(const o of mix(opts,r))el('button',o,'',()=>next(o));
+  if(seconds){const bar=el('div','','timebar');bar.style.animationDuration=seconds+'s';timer=setTimeout(()=>next(null),seconds*1000)}})()}
+Object.assign(play,{
+ mem(){recall('mem',8,n=>n+3,false,12.5)},
+ odd(){quiz('odd',mix(ODD,rng(dayNo)).slice(0,5).map(a=>['Which does not belong?',a[3],a]))},
+ trivia(){quiz('trivia',mix(TRIVIA,rng(dayNo)).slice(0,5).map(([q,...o])=>[q,o[0],o]),5)},
+ wild(){const kind=dayNo%3,r=rng(dayNo+7);if(kind===0)return recall('wild',5,n=>n+3,true,20);
+  quiz('wild',Array.from({length:5},()=>{if(kind===1){const s=new Set();while(s.size<4)s.add(10+r(990));const o=[...s];return['Which is smallest?',String(Math.min(...o)),o.map(String)]}
+   const a=10+r(80),b=10+r(80),c=a+b;return[`${a} + ${b}`,String(c),[c,c+1,c-10,c+10].map(String)]}))}
+});
+
 const views={
  Play(){const done=mine.filter(x=>x.day===today).length,hero=el('div','','card hero');
-  for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
-  const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));for(const m in MODES){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
+  for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / ${Object.keys(MODES).length*100}`],['span',`${done} of ${Object.keys(MODES).length} played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
+  const bar=document.createElement('progress');bar.max=Object.keys(MODES).length;bar.value=done;hero.append(bar);alertCard(el('div'));for(const m in MODES){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
+ Duels(){return duels()},
  Stats(){if(!mine.length)return el('p','Play a mode to start your stats.');
   const list=Object.keys(MODES).map(m=>[m,mine.filter(s=>s.mode===m)]).filter(x=>x[1].length).sort((a,b)=>avg(b[1])-avg(a[1]));
   el('h2','Your game');row('Strongest',MODES[list[0][0]]);if(list.length>1)row('Needs work',MODES[list.at(-1)[0]]);
@@ -132,6 +172,35 @@ const views={
   el('button','Sign in','hot',auth('signInWithPassword'));el('button','Create account','',auth('signUp'))}
 };
 function header(){document.getElementById('streak').textContent=streak()?`🔥 ${streak()} day streak`:''}
+async function duels(){
+  if(!me)return el('p','Sign in on the Me tab to battle your friends.');
+  el('p','Loading…');
+  const[f,b]=await Promise.all([db.from('friends').select('*').eq('accepted',true),db.from('battles').select('*').order('created_at',{ascending:false}).limit(50)]);
+  const ids=(f.data||[]).map(x=>x.requester===me.id?x.addressee:x.requester);
+  const p=await db.from('profiles').select('*').in('id',ids);
+  if(tab!=='Duels'||duel)return;clear();
+  if(f.error||b.error||p.error)return el('p','Could not load battles. Try again.');
+  if(!ids.length)return el('p','Add a friend on the Friends tab, then challenge them here.');
+  const name=id=>p.data.find(x=>x.id===id)?.username||'player';
+  const send=async(opponent,mode)=>{const{error}=await db.from('battles').insert({challenger:me.id,opponent,mode});if(error)return alert('Could not send the challenge.');go('Duels')};
+  el('h2','New battle');
+  const choose=(list,label)=>{const x=el('select');x.setAttribute('aria-label',label);for(const[v,t]of list)x.add(new Option(t,v));return x};
+  const who=choose(ids.map(id=>[id,name(id)]),'Friend'),what=choose(Object.entries(MODES),'Game');
+  el('button','Send challenge','hot',()=>send(who.value,what.value));
+  let w=0,l=0;const rows=b.data.map(x=>{const mineSide=x.challenger===me.id,other=mineSide?x.opponent:x.challenger;
+    const me_=mineSide?x.c_score:x.o_score,them=mineSide?x.o_score:x.c_score,started=mineSide?x.c_started:x.o_started;
+    const expired=!x.o_started&&Date.now()-Date.parse(x.created_at)>864e5,done=me_!==null&&them!==null;
+    if(done){w+=me_>them;l+=me_<them}
+    return{x,other,me_,them,done,expired,turn:!started&&!expired}});
+  el('h2',`Battle record: ${w} won, ${l} lost`);
+  rows.sort((a,c)=>c.turn-a.turn);
+  for(const{x,other,me_,them,done,expired,turn}of rows){
+    const status=done?(me_>them?'You won':me_<them?'You lost':'Tie'):expired?'Expired':turn?'Your turn':me_===null?'Not finished':'Waiting on them';
+    card(`${MODES[x.mode]} vs ${name(other)}`,status,done?`${me_} to ${them}`:'');
+    if(turn)el('button','Play this battle','hot',async()=>{const r=await db.rpc('battle_start',{b:x.id});if(r.error||!r.data)return alert('This battle can’t be started.');
+      duel=x.id;dayNo=x.seed;clear();el('h2',MODES[x.mode],'title');el('p','One attempt. Leaving or refreshing forfeits your turn.');el('button','Go','hot',()=>play[x.mode]())});
+    if(done||expired)el('button',done&&me_<them?'Revenge':'Rematch','',()=>send(other,x.mode))}
+}
 const tabs=Object.keys(views),bubble=document.createElement('div');bubble.className='bubble';nav.append(bubble);
 const btns=tabs.map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=e=>{if(e.detail===0)go(n)};nav.append(b);return b});
 const slide=i=>{bubble.style.transform=`translateX(${i*100}%)`;btns.forEach((b,k)=>b.classList.toggle('on',k===Math.round(i)))};
@@ -141,7 +210,7 @@ nav.onpointerdown=e=>{drag=true;nav.setPointerCapture(e.pointerId);slide(at(e))}
 nav.onpointermove=e=>{if(drag)slide(at(e))};
 nav.onpointerup=e=>{if(!drag)return;drag=false;go(tabs[Math.round(at(e))])};
 nav.onpointercancel=()=>{drag=false;slide(tabs.indexOf(tab))};
-function go(t){tab=t;if(dayStr()!==today)return location.reload();clear();views[t]();header();slide(tabs.indexOf(t))}
+function go(t){tab=t;duel=null;dayNo=realDay;if(dayStr()!==today)return location.reload();clear();views[t]();header();slide(tabs.indexOf(t))}
 function username(user){clear();el('h2','Pick a username');const i=input('3 to 16 letters, numbers or _');
   el('button','Save username','hot',async()=>{const u=i.value.trim().toLowerCase();if(!/^[a-z0-9_]{3,16}$/.test(u))return alert('Use 3 to 16 letters, numbers or _.');
     const{error}=await db.from('profiles').insert({id:user.id,username:u});error?alert('That name is taken, or saving failed.'):location.reload()})}
