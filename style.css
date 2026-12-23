@@ -106,3 +106,12 @@ button.game{display:flex;align-items:center;gap:14px;padding:14px;margin:10px 0;
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stat{background:var(--card);border-radius:16px;padding:10px;display:flex;flex-direction:column;text-align:center}
 nav button{border:0}
+.huge{width:96px;height:96px;font-size:54px;border-radius:50%;margin:auto}
+.side .avatar{margin:auto}
+#modal .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+#modal .grid button{height:46px;padding:0;margin:0;font-size:24px}
+#modal .grid button.sel{outline:3px solid #22d3ee}
+.bar{position:sticky;bottom:-18px;background:var(--bg);padding:6px 0}
+.avatar.huge{width:110px;height:110px;margin:10px auto;font-size:60px;border-radius:50%}
+.profile .avatar,.side .avatar{border-radius:50%}
+#modal .bar{position:sticky;bottom:-18px;background:var(--bg);padding:6px 0}
