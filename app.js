@@ -27,6 +27,7 @@ async function finishDuel(score,m){const{error}=await db.rpc('battle_finish',{b:
   try{localStorage.setItem('rival-b-'+me.id+duel,JSON.stringify(temp))}catch(e){}
   review(m,score+' / 100');el('button','Back to duels','teal',()=>go('Duels'))}
 async function save(mode,score){
+  busy=false;
   if(duel)return finishDuel(score,mode);
   if(practice){review(mode,score+' / 100');el('button','Practice again','hot',()=>startPractice(mode));el('button','Back to practice','teal',()=>go('Practice'));return}
   const r={day:today,mode,score};
@@ -45,11 +46,11 @@ function intro(m,seen){clear();const[how,ex,sc]=INFO[m];el('h2',MODES[m],'title'
  for(const[t,x]of[['How it works',how],['Example',ex],['Scoring',sc]]){el('h3',t);el('p',x)}
  if(seen==='practice')return el('button','Start practice','hot',()=>startPractice(m));
  if(seen)return el('button','Back to my result','hot',()=>result(m));
- el('p','You get one try today.','count');el('button','Start','hot',()=>play[m]());el('button','Back','',()=>go('Play'))}
+ el('p','You get one try today.','count');el('button','Start','hot',()=>(busy=true,play[m]()));el('button','Back','',()=>go('Play'))}
 const dkey=()=>'rival-d-'+today+(me?me.id:'');
 const detail=()=>{try{return JSON.parse(localStorage.getItem(dkey()))||{}}catch(e){return{}}};
 const memo={};
-let practice=false,temp={};
+let practice=false,temp={},busy=false;
 function keep(k,v){if(duel||practice){temp[k]=v;return}memo[k]=v;try{localStorage.setItem(dkey(),JSON.stringify({...detail(),...memo}))}catch(e){}}
 const WHY={Carrot:'It’s a vegetable; the others are fruits.',Moon:'It orbits Earth; the others are planets that orbit the Sun.',Racket:'It’s for sports like tennis; the others are golf clubs.',Dolphin:'It’s a mammal; the others are fish.',Glass:'It isn’t a metal.','48':'It isn’t a perfect square (16 = 4², 25 = 5², 36 = 6²).','15':'It isn’t prime (3 × 5).',Flute:'It’s a wind instrument; the others have strings.',Sydney:'It isn’t a national capital (Australia’s is Canberra).',HTML:'It’s a markup language, not a programming language.',Meter:'The other units are named after people.',Toronto:'It’s a Canadian city; the others are U.S. states.'};
 function mathQs(){let seed=dayNo;const r=()=>(seed=(seed*48271)%2147483647)%18+3;return Array.from({length:8},()=>[r(),r()])}
@@ -88,7 +89,7 @@ function result(m){
   el('button','Play another mode','teal',()=>go('Play'));
   header();
 }
-function startPractice(m){practice=true;temp={};do{dayNo=1+Math.floor(Math.random()*1e5)}while(dayNo%4===realDay%4||dayNo%5===realDay%5);play[m]()}
+function startPractice(m){practice=true;temp={};do{dayNo=1+Math.floor(Math.random()*1e5)}while(dayNo%4===realDay%4||dayNo%5===realDay%5);(busy=true,play[m]())}
 const play={
  price(){const items=pick(PRICES,3);let n=0,t=0,g=[];(function ask(){clear();const[name,p]=items[n];el('h2',name);el('p',`${n+1} of 3`,'count');el('p','Guess the US price in dollars.');const i=input('Your guess','number');
   el('button','Lock it in','hot',()=>{if(i.value==='')return;g.push(+i.value);t+=Math.max(0,100*(1-Math.abs(i.value-p)/p));if(++n<3)return ask();keep('price',g);save('price',r2(t/3))})})()},
@@ -189,7 +190,7 @@ function shareDay(){const c=document.createElement('canvas');c.width=c.height=10
  clear();el('p','Press and hold (or right-click) to save your card.');const img=el('img');img.src=url;img.alt='Your score card';img.style.width='100%';el('button','Back','teal',()=>go('Play'))}
 
 const views={
- Play(){el('p','Version 17','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 18','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const[title,list]of[['Knowledge',['geo','who','trivia']],['Numbers',['hl','price','math']],['Puzzles',['odd','zoom','wild']],['Reflexes and memory',['mem','react']]]){el('h2',title);
@@ -270,7 +271,7 @@ async function duels(){
     card(`${MODES[x.mode]} vs ${name(other)}`,status,done?`${me_} to ${them}`:'');
     if(me_!==null)el('button','View answers','gold',()=>{duel=x.id;dayNo=x.seed;try{temp=JSON.parse(localStorage.getItem('rival-b-'+me.id+x.id))||{}}catch(e){temp={}}review(x.mode,me_+' / 100');el('button','Back to duels','teal',()=>go('Duels'))});
     if(turn)el('button','Play this battle','hot',async()=>{const r=await db.rpc('battle_start',{b:x.id});if(r.error||!r.data)return alert('This battle can’t be started.');
-      duel=x.id;temp={};dayNo=x.seed;clear();el('h2',MODES[x.mode],'title');el('p','One attempt. Leaving or refreshing forfeits your turn.');el('button','Go','hot',()=>play[x.mode]())});
+      busy=true;duel=x.id;temp={};dayNo=x.seed;clear();el('h2',MODES[x.mode],'title');el('p','One attempt. Leaving or refreshing forfeits your turn.');el('button','Go','hot',()=>(busy=true,play[x.mode]()))});
     if(done||expired)el('button',done&&me_<them?'Revenge':'Rematch','',()=>send(other,x.mode))}
 }
 const statsButton=()=>el('button','View my stats','teal',()=>{clear();el('button','Back to Me','',()=>go('Me'));views.Stats()});
@@ -285,7 +286,7 @@ window.addEventListener('pointermove',e=>{if(startX===null)return;if(Math.abs(e.
 window.addEventListener('pointerup',e=>{if(startX===null)return;startX=null;go(tabs[Math.round(at(e))])});
 window.addEventListener('pointercancel',settle);
 document.addEventListener('visibilitychange',settle);
-function go(t){tab=t;duel=null;practice=false;temp={};dayNo=realDay;if(dayStr()!==today)return location.reload();clear();slide(tabs.indexOf(t));
+function go(t){tab=t;busy=false;duel=null;practice=false;temp={};dayNo=realDay;if(dayStr()!==today)return location.reload();clear();slide(tabs.indexOf(t));
   try{views[t]();header()}catch(e){console.error(e);el('p','Something went wrong on this tab. Try another, or reopen the app.')}}
 function username(user){clear();el('h2','Pick a username');const i=input('3 to 16 letters, numbers or _');
   el('button','Save username','hot',async()=>{const u=i.value.trim().toLowerCase();if(!/^[a-z0-9_]{3,16}$/.test(u))return alert('Use 3 to 16 letters, numbers or _.');
@@ -350,3 +351,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')modal.hidden=true});
 const gear=document.createElement('button');gear.id='gear';gear.setAttribute('aria-label','Settings');gear.onclick=settings;
 gear.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
 document.querySelector('header').append(gear);
+
+// Swipe left or right between tabs (off while a game is in progress)
+let swipe=null;
+document.addEventListener('touchstart',e=>{swipe=busy||e.touches.length>1||e.target.closest('nav,input,select,#modal')?null:{x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
+document.addEventListener('touchend',e=>{if(!swipe||busy)return;const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;
+ if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy))return;const next=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];if(next)go(next)},{passive:true});
