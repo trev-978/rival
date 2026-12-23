@@ -190,7 +190,7 @@ function shareDay(){const c=document.createElement('canvas');c.width=c.height=10
  clear();el('p','Press and hold (or right-click) to save your card.');const img=el('img');img.src=url;img.alt='Your score card';img.style.width='100%';el('button','Back','teal',()=>go('Play'))}
 
 const views={
- Play(){el('p','Version 19','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 20','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const[title,list]of[['Knowledge',['geo','who','trivia']],['Numbers',['hl','price','math']],['Puzzles',['odd','zoom','wild']],['Reflexes and memory',['mem','react']]]){el('h2',title);
@@ -286,7 +286,14 @@ window.addEventListener('pointermove',e=>{if(startX===null)return;if(Math.abs(e.
 window.addEventListener('pointerup',e=>{if(startX===null)return;startX=null;go(tabs[Math.round(at(e))])});
 window.addEventListener('pointercancel',settle);
 document.addEventListener('visibilitychange',settle);
-function go(t){tab=t;busy=false;duel=null;practice=false;temp={};dayNo=realDay;if(dayStr()!==today)return location.reload();clear();slide(tabs.indexOf(t));
+const cache={};
+// Build a picture of the neighboring tab, then put the current screen back untouched
+function peek(n){let view=cache[n]?.cloneNode(true);
+ if(!view){const keepNodes=[...app.childNodes],was=tab;app.replaceChildren();tab=n;try{views[n]()}catch(e){console.error(e)}view=app.cloneNode(true);app.replaceChildren(...keepNodes);tab=was}
+ view.removeAttribute('id');view.className='swiped';
+ Object.assign(view.style,{position:'fixed',top:app.offsetTop+'px',left:app.offsetLeft+'px',width:app.offsetWidth+'px',margin:0,boxSizing:'border-box',pointerEvents:'none'});
+ document.body.append(view);return view}
+function go(t){if((tab==='Friends'||tab==='Duels')&&!app.querySelector('.big,h2.title'))cache[tab]=app.cloneNode(true);tab=t;busy=false;duel=null;practice=false;temp={};dayNo=realDay;if(dayStr()!==today)return location.reload();clear();slide(tabs.indexOf(t));
   try{views[t]();header()}catch(e){console.error(e);el('p','Something went wrong on this tab. Try another, or reopen the app.')}}
 function username(user){clear();el('h2','Pick a username');const i=input('3 to 16 letters, numbers or _');
   el('button','Save username','hot',async()=>{const u=i.value.trim().toLowerCase();if(!/^[a-z0-9_]{3,16}$/.test(u))return alert('Use 3 to 16 letters, numbers or _.');
@@ -355,14 +362,17 @@ document.querySelector('header').append(gear);
 // Swipe between tabs: the screen follows your finger, then slides (off during games)
 let swipe=null;
 const calm=matchMedia('(prefers-reduced-motion: reduce)'),ease={duration:280,easing:'ease-out'};
-function snapBack(){if(!swipe)return;const{dx}=swipe;swipe=null;app.style.transform='';if(dx&&!calm.matches)app.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],ease)}
+function snapBack(){if(!swipe)return;const{dx,view,dir}=swipe;swipe=null;app.style.transform='';
+ if(view){if(calm.matches)view.remove();else view.animate([{transform:`translateX(${dx+dir*innerWidth}px)`},{transform:`translateX(${dir*innerWidth}px)`}],{...ease,fill:'forwards'}).onfinish=()=>view.remove()}if(dx&&!calm.matches)app.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],ease)}
 document.addEventListener('touchstart',e=>{if(e.touches.length>1)return snapBack();swipe=busy||e.target.closest('nav,input,select,#modal')?null:{x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,side:null}},{passive:true});
 document.addEventListener('touchmove',e=>{if(!swipe||busy)return;const dx=e.touches[0].clientX-swipe.x,dy=e.touches[0].clientY-swipe.y;
  if(swipe.side===null&&Math.hypot(dx,dy)>10)swipe.side=Math.abs(dx)>1.5*Math.abs(dy);
- if(!swipe.side)return;const has=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];swipe.dx=has?dx:dx/4;app.style.transform=`translateX(${swipe.dx}px)`},{passive:true});
+ if(!swipe.side)return;const has=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];swipe.dx=has?dx:dx/4;app.style.transform=`translateX(${swipe.dx}px)`;
+ const dir=dx<0?1:-1;if(swipe.dir!==dir){swipe.view?.remove();swipe.dir=dir;swipe.view=has?peek(has):null}
+ if(swipe.view)swipe.view.style.transform=`translateX(${swipe.dx+dir*innerWidth}px)`},{passive:true});
 document.addEventListener('touchcancel',snapBack);
 document.addEventListener('touchend',()=>{if(!swipe)return;const{dx}=swipe,next=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];
- if(busy||Math.abs(dx)<70||!next)return snapBack();swipe=null;app.style.transform='';
+ if(busy||Math.abs(dx)<70||!next)return snapBack();swipe.view?.remove();swipe=null;app.style.transform='';
  if(calm.matches)return go(next);
  const box=app.getBoundingClientRect(),old=app.cloneNode(true),w=innerWidth,out=dx<0?-w:w;old.removeAttribute('id');
  Object.assign(old.style,{position:'fixed',top:box.top+'px',left:box.left+'px',width:box.width+'px',margin:0,boxSizing:'border-box',pointerEvents:'none'});

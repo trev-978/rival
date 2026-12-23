@@ -23,17 +23,17 @@ body::after{background-size:310px 310px;opacity:.5;animation-duration:100s}
 @keyframes drift{to{background-position:0 600px,0 600px,0 600px}}
 body::after{animation-name:drift2}
 @keyframes drift2{to{background-position:0 930px,0 930px,0 930px}}
-#app>*{animation:in .3s ease-out}
+main>*{animation:in .3s ease-out}
 @keyframes in{from{opacity:0;transform:translateY(10px)}}
-#app button{transition:transform .12s,filter .12s}
-#app button:hover{filter:brightness(1.15)}
-#app button:active{transform:scale(.95)}
+main button{transition:transform .12s,filter .12s}
+main button:hover{filter:brightness(1.15)}
+main button:active{transform:scale(.95)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 h2.title{font-size:2.8rem;line-height:1.1;margin:8px 0 16px}
 .pw{position:relative}
 .pw input{padding-right:58px}
-#app .pw button{position:absolute;right:6px;top:50%;margin-top:-22px;width:44px;height:44px;padding:0;background:none;text-align:center;opacity:.55}
-#app .pw button.open{opacity:1;background:#46417f}
+main .pw button{position:absolute;right:6px;top:50%;margin-top:-22px;width:44px;height:44px;padding:0;background:none;text-align:center;opacity:.55}
+main .pw button.open{opacity:1;background:#46417f}
 .card{background:#27235ae6;border-radius:18px;padding:14px;margin:10px 0}
 .card .row{border:0;padding:4px 0 0;font-size:.9rem}
 .hero{background:linear-gradient(135deg,#5b2bd6,#c92a6d);display:flex;flex-direction:column}
@@ -52,14 +52,14 @@ button.gold{background:var(--gold);color:#17143a;text-align:center}
 button.teal{background:#3ee0c5;color:#17143a;text-align:center}
 summary{font-weight:800;cursor:pointer}
 .pw button.open .slash{display:none}
-#app .pw button{opacity:1}
+main .pw button{opacity:1}
 .frame{height:220px;overflow:hidden;border-radius:18px;background:#fff;display:flex;align-items:center;justify-content:center}
 .frame span{font-size:110px;line-height:1;transition:transform .5s}
 .flag{max-width:300px;margin:8px auto}
 button:disabled{opacity:.35}
 .sub{display:flex;gap:6px}
 .sub button{text-align:center}
-#app .sub button.on{background:var(--hot);color:#17143a}
+main .sub button.on{background:var(--hot);color:#17143a}
 nav{z-index:20}
 #streak{margin-left:auto;margin-right:10px}
 #gear{width:auto;margin:0;padding:8px;border-radius:50%;line-height:0}
@@ -72,7 +72,7 @@ nav{z-index:20}
 #modal button.done{background:var(--gold);color:#17143a;border-radius:30px;margin-top:20px}
 .card .row span{white-space:pre-line}
 .card .row span:last-child{text-align:right}
-#app button.danger{background:#d92d3a;color:#fff;text-align:center;margin-top:24px}
+main button.danger{background:#d92d3a;color:#fff;text-align:center;margin-top:24px}
 body{overflow-x:hidden;touch-action:pan-y}
 main{touch-action:pan-y;min-height:70vh}
-#app.swiped>*{animation:none}
+main.swiped>*{animation:none}
