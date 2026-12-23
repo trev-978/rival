@@ -73,3 +73,6 @@ nav{z-index:20}
 .card .row span{white-space:pre-line}
 .card .row span:last-child{text-align:right}
 #app button.danger{background:#d92d3a;color:#fff;text-align:center;margin-top:24px}
+body{overflow-x:hidden;touch-action:pan-y}
+main{touch-action:pan-y;min-height:70vh}
+#app.swiped>*{animation:none}

@@ -7,7 +7,7 @@ let today=dayStr(),dayNo=Math.floor(Date.parse(today)/864e5);
 function el(tag,text='',cls,fn){const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(fn)e.onclick=fn;app.append(e);return e}
 function row(a,b){const r=el('div','','row');for(const t of[a,b]){const s=document.createElement('span');s.textContent=t;r.append(s)}return r}
 function input(ph,type='text'){const i=el('input');i.placeholder=ph;i.type=type;i.setAttribute('aria-label',ph);return i}
-const clear=()=>{clearTimeout(timer);app.textContent=''};
+const clear=()=>{app.classList.remove('swiped');clearTimeout(timer);app.textContent=''};
 const pick=(a,n)=>Array.from({length:n},(_,i)=>a[(dayNo*n+i)%a.length]);
 const mineToday=m=>mine.find(s=>s.day===today&&s.mode===m);
 const r2=n=>Math.round(n*100)/100;
@@ -190,7 +190,7 @@ function shareDay(){const c=document.createElement('canvas');c.width=c.height=10
  clear();el('p','Press and hold (or right-click) to save your card.');const img=el('img');img.src=url;img.alt='Your score card';img.style.width='100%';el('button','Back','teal',()=>go('Play'))}
 
 const views={
- Play(){el('p','Version 18','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 19','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const[title,list]of[['Knowledge',['geo','who','trivia']],['Numbers',['hl','price','math']],['Puzzles',['odd','zoom','wild']],['Reflexes and memory',['mem','react']]]){el('h2',title);
@@ -352,8 +352,20 @@ const gear=document.createElement('button');gear.id='gear';gear.setAttribute('ar
 gear.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>';
 document.querySelector('header').append(gear);
 
-// Swipe left or right between tabs (off while a game is in progress)
+// Swipe between tabs: the screen follows your finger, then slides (off during games)
 let swipe=null;
-document.addEventListener('touchstart',e=>{swipe=busy||e.touches.length>1||e.target.closest('nav,input,select,#modal')?null:{x:e.touches[0].clientX,y:e.touches[0].clientY}},{passive:true});
-document.addEventListener('touchend',e=>{if(!swipe||busy)return;const dx=e.changedTouches[0].clientX-swipe.x,dy=e.changedTouches[0].clientY-swipe.y;swipe=null;
- if(Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy))return;const next=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];if(next)go(next)},{passive:true});
+const calm=matchMedia('(prefers-reduced-motion: reduce)'),ease={duration:280,easing:'ease-out'};
+function snapBack(){if(!swipe)return;const{dx}=swipe;swipe=null;app.style.transform='';if(dx&&!calm.matches)app.animate([{transform:`translateX(${dx}px)`},{transform:'none'}],ease)}
+document.addEventListener('touchstart',e=>{if(e.touches.length>1)return snapBack();swipe=busy||e.target.closest('nav,input,select,#modal')?null:{x:e.touches[0].clientX,y:e.touches[0].clientY,dx:0,side:null}},{passive:true});
+document.addEventListener('touchmove',e=>{if(!swipe||busy)return;const dx=e.touches[0].clientX-swipe.x,dy=e.touches[0].clientY-swipe.y;
+ if(swipe.side===null&&Math.hypot(dx,dy)>10)swipe.side=Math.abs(dx)>1.5*Math.abs(dy);
+ if(!swipe.side)return;const has=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];swipe.dx=has?dx:dx/4;app.style.transform=`translateX(${swipe.dx}px)`},{passive:true});
+document.addEventListener('touchcancel',snapBack);
+document.addEventListener('touchend',()=>{if(!swipe)return;const{dx}=swipe,next=tabs[tabs.indexOf(tab)+(dx<0?1:-1)];
+ if(busy||Math.abs(dx)<70||!next)return snapBack();swipe=null;app.style.transform='';
+ if(calm.matches)return go(next);
+ const box=app.getBoundingClientRect(),old=app.cloneNode(true),w=innerWidth,out=dx<0?-w:w;old.removeAttribute('id');
+ Object.assign(old.style,{position:'fixed',top:box.top+'px',left:box.left+'px',width:box.width+'px',margin:0,boxSizing:'border-box',pointerEvents:'none'});
+ document.body.append(old);scrollTo(0,0);go(next);app.classList.add('swiped');
+ old.animate([{transform:`translateX(${dx}px)`},{transform:`translateX(${out}px)`}],{...ease,fill:'forwards'}).onfinish=()=>old.remove();
+ app.animate([{transform:`translateX(${dx-out}px)`},{transform:'none'}],ease)},{passive:true});
