@@ -105,3 +105,4 @@ button.game{display:flex;align-items:center;gap:14px;padding:14px;margin:10px 0;
 .profile{display:flex;align-items:center;gap:14px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .stat{background:var(--card);border-radius:16px;padding:10px;display:flex;flex-direction:column;text-align:center}
+nav button{border:0}
