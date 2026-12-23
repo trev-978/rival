@@ -76,3 +76,32 @@ main button.danger{background:#d92d3a;color:#fff;text-align:center;margin-top:24
 body{overflow-x:hidden;touch-action:pan-y}
 main{touch-action:pan-y;min-height:70vh}
 main.swiped>*{animation:none}
+
+/* redesign */
+:root{--bg:#0b0d12;--card:#1a202b;--ink:#f8fafc;--hot:#8b5cf6;--gold:#22d3ee}
+h1{background:linear-gradient(90deg,#8b5cf6,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent;padding-right:8px}
+button{border:1px solid #2b3445}
+main button:hover{border-color:#8b5cf6}
+.hot,#modal button.on,main .sub button.on,nav .on,main button.hot{color:#fff}
+.card,#modal>div{background:#141821eb;border:1px solid #2b3445}
+.card{border-left:4px solid var(--hot)}
+.hero{background:linear-gradient(135deg,#6d28d9,#0e7490)}
+nav{background:#141821f2;border:1px solid #2b3445}
+.big{text-shadow:0 0 24px #22d3ee88}
+button.game{display:flex;align-items:center;gap:14px;padding:14px;margin:10px 0;border-radius:20px}
+.art,.avatar{width:58px;height:58px;flex:none;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:30px;background:linear-gradient(135deg,#8b5cf6,#4c1d95)}
+.g1 .art{background:linear-gradient(135deg,#22d3ee,#155e75)}
+.g2 .art{background:linear-gradient(135deg,#22c55e,#14532d)}
+.g3 .art{background:linear-gradient(135deg,#f472b6,#831843)}
+.info{flex:1;display:flex;flex-direction:column}
+.name{font-weight:800;font-size:1.1rem}
+.desc{color:#94a3b8;font-size:.85rem;font-weight:400}
+.go{color:var(--gold);white-space:nowrap}
+.versus{display:flex;flex-wrap:wrap;align-items:center;text-align:center;cursor:pointer}
+.side{flex:1;display:flex;flex-direction:column}
+.num{font-size:2rem;font-weight:800}
+.vs{font-weight:800;font-style:italic;color:var(--hot)}
+.status{width:100%;color:var(--gold);font-weight:800}
+.profile{display:flex;align-items:center;gap:14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border-radius:16px;padding:10px;display:flex;flex-direction:column;text-align:center}

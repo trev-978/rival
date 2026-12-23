@@ -78,8 +78,10 @@ function achievements(){const days=[...new Set(mine.map(x=>x.day))];let run=0,be
   for(const[n,ok]of list)d.append(row((ok?'🏆 ':'🔒 ')+n,ok?'Unlocked':''))}}
 async function alertCard(box){if(!me)return;const f=await db.from('friends').select('*').eq('accepted',true);const ids=(f.data||[]).map(x=>x.requester===me.id?x.addressee:x.requester);if(!ids.length)return;
  const[p,s]=await Promise.all([db.from('profiles').select('*').in('id',ids),db.from('scores').select('*').in('user_id',ids).eq('day',today)]);if(p.error||s.error||!box.isConnected)return;
- const top=p.data.map(u=>[u.username,dayTotal(s.data.filter(x=>x.user_id===u.id))]).sort((a,b)=>b[1]-a[1])[0],you=dayTotal(mine);if(!top||!top[1])return;
- box.className='card alert';box.textContent=top[1]>you?`Rival alert: ${top[0]} leads you ${top[1]} to ${you}. Take it back.`:`You’re ahead of ${top[0]}, ${you} to ${top[1]}.`}
+ const top=p.data.map(u=>[u.username,dayTotal(s.data.filter(x=>x.user_id===u.id))]).sort((a,b)=>b[1]-a[1])[0],you=dayTotal(mine);if(!top)return;
+ box.className='card versus';box.onclick=()=>go('Duels');
+ const side=(n,v)=>{const d=span(box,'side','');span(d,'desc',n);span(d,'num',v)};side(me.username,you);span(box,'vs','VS');side(top[0],top[1]);
+ span(box,'status',top[1]>you?'Rival alert: take back the lead ›':top[1]<you?'You’re ahead. Challenge them ›':'Dead even. Settle it in a duel ›')}
 function result(m){
   clear();const s=mineToday(m).score;
   el('h2',MODES[m]);el('p',s+' / 100','big');extras(m);el('hr');
@@ -201,12 +203,21 @@ async function serverQuiz(m){clear();busy=true;el('p','Loading…');const{data,e
  for(const o of data.opts)el('button',o,'',()=>send(o));
  if(m==='trivia'){el('div','','timebar').style.animationDuration='5s';timer=setTimeout(()=>send(null),5000)}}
 for(const m of['hl','odd','trivia']){const offline=play[m];play[m]=()=>secure(m)?serverQuiz(m):offline()}
+const ART={price:['🏷️','Guess what things cost'],hl:['⚖️','Pick the bigger number'],who:['🕵️','Name them from clues'],math:['✖️','Race through 8 problems'],react:['⚡','How fast are you?'],mem:['🧠','Remember the digits'],odd:['🧩','Spot what doesn’t fit'],trivia:['⏱️','Five seconds a question'],wild:['🎲','A new twist daily'],zoom:['🔍','Name the close-up'],geo:['🚩','Know your flags']};
+function span(parent,cls,text){const e=document.createElement('span');e.className=cls;e.textContent=text;parent.append(e);return e}
+function gameCard(m,fn,daily){const s=daily&&mineToday(m),best=mine.filter(x=>x.mode===m).map(x=>x.score),b=el('button','','game g'+Object.keys(MODES).indexOf(m)%4,fn);
+ span(b,'art',ART[m][0]);const mid=span(b,'info','');span(mid,'name',MODES[m]);span(mid,'desc',ART[m][1]);if(best.length)span(mid,'desc','Best: '+Math.max(...best));
+ span(b,'go',s?s.score+' ✓':'Play ›')}
+function profile(){const top=el('div','','card profile');span(top,'avatar',me.username[0].toUpperCase());const who=span(top,'info','');span(who,'name',me.username);span(who,'desc',rank()+' rank');
+ const grid=el('div','','stats');const stat=(label,v)=>{const d=span(grid,'stat','');const n=span(d,'num',v);span(d,'desc',label);return n};
+ stat('Day streak',streak());stat('Rounds played',mine.length);const wins=stat('Duel wins','–'),rate=stat('Duel win rate','–');
+ db.from('battles').select('*').then(({data})=>{if(!data)return;let w=0,n=0;for(const x of data){if(x.c_score===null||x.o_score===null)continue;const c=x.challenger===me.id,a=c?x.c_score:x.o_score,o=c?x.o_score:x.c_score;n++;w+=a>o}wins.textContent=w;rate.textContent=n?Math.round(w/n*100)+'%':'–'})}
 const views={
- Play(){el('p','Version 21','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 22','count');el('h2','Ready to compete?','title');el('p',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}));const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
-  const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
+  const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);el('h2','Today’s games');for(const m of todays())gameCard(m,()=>mineToday(m)?result(m):intro(m),true)},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const[title,list]of[['Knowledge',['geo','who','trivia']],['Numbers',['hl','price','math']],['Puzzles',['odd','zoom','wild']],['Reflexes and memory',['mem','react']]]){el('h2',title);
-  for(const m of list.sort((a,b)=>MODES[a].localeCompare(MODES[b])))el('button',MODES[m],'',()=>{clear();intro(m,'practice')})}},
+  for(const m of list.sort((a,b)=>MODES[a].localeCompare(MODES[b])))gameCard(m,()=>{clear();intro(m,'practice')})}},
  Duels(){return duels()},
  Stats(){if(!mine.length)return el('p','Play a mode to start your stats.');
   const list=Object.keys(MODES).map(m=>[m,mine.filter(s=>s.mode===m)]).filter(x=>x[1].length).sort((a,b)=>avg(b[1])-avg(a[1]));
@@ -246,7 +257,7 @@ const views={
  },
  Me(){
   if(!db){el('p','You are playing as a guest. Scores stay on this device.');return statsButton()}
-  if(me){el('h2',me.username);row('Rank',rank());row('Day streak',streak());row('Rounds played',mine.length);statsButton();el('h3','Achievements');achievements();el('button','Sign out','danger',async()=>{await db.auth.signOut();location.reload()});return}
+  if(me){profile();statsButton();el('h3','Achievements');achievements();el('button','Sign out','danger',async()=>{await db.auth.signOut();location.reload()});return}
   el('h2','Sign in');const e=input('Email','email'),p=input('Password (6+ characters)','password');
   const auth=fn=>async()=>{const{data,error}=await db.auth[fn]({email:e.value,password:p.value});if(error)return alert(error.message);if(!data.session)return alert('Check your email to confirm, then sign in.');location.reload()};
   const box=document.createElement('div');box.className='pw';p.replaceWith(box);
