@@ -58,6 +58,7 @@ function card(title,a,b){const c=el('div','','card');const h=document.createElem
 function extras(m){const d=duel||practice?temp:{...detail(),...memo},you=(k,i)=>d[k]?'You: '+d[k][i]:'';
  if(m==='react'){if(d.react===undefined)return;[].concat(d.react).forEach((t,i)=>card('Round '+(i+1),t===null?'Too early':t+' ms',t===null?'0':t<220?'Lightning fast':t<270?'Fast':t<350?'About average':'On the slow side'));return}
  el('h3','Answers');
+ if(secure(m)){const box=el('div');db.rpc('quiz_next',{m}).then(({data})=>{for(const x of data?.done?data.log:[]){card(...x);box.append(app.lastChild)}});return}
  if(['mem','odd','trivia','wild','zoom','geo'].includes(m))return(d[m]||[]).forEach(x=>{card(...x);if(m==='odd'&&WHY[x[1]]){const p=document.createElement('p');p.textContent=WHY[x[1]];app.lastChild.append(p)}});
  if(m==='price')pick(PRICES,3).forEach(([n,p],i)=>card(n,'About $'+p,d.price?'You: $'+d.price[i]:''));
  if(m==='hl')pick(PAIRS,5).forEach(([a,x,b,y],i)=>card(x>y?a:b,`${a}: ${x} · ${b}: ${y}`,you('hl',i)));
@@ -189,8 +190,19 @@ function shareDay(){const c=document.createElement('canvas');c.width=c.height=10
  if(navigator.canShare?.({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
  clear();el('p','Press and hold (or right-click) to save your card.');const img=el('img');img.src=url;img.alt='Your score card';img.style.width='100%';el('button','Back','teal',()=>go('Play'))}
 
+// Server-scored daily games: answers and scoring stay in the database
+const secure=m=>me&&!duel&&!practice&&['hl','odd','trivia'].includes(m);
+async function serverQuiz(m){clear();busy=true;el('p','Loading…');const{data,error}=await db.rpc('quiz_next',{m});clear();
+ if(error){busy=false;el('p','Could not reach the server.');return el('button','Try again','hot',()=>serverQuiz(m))}
+ if(data.done){busy=false;if(!mineToday(m))mine.push({day:today,mode:m,score:Number(data.score)});return result(m)}
+ el('h2',data.q);el('p',`${data.n} of 5`,'count');let sent=false;
+ const send=async pick_=>{if(sent)return;sent=true;clearTimeout(timer);const r=await db.rpc('quiz_answer',{m,n:data.n,pick:pick_});
+  if(r.error){clear();el('p','Could not send your answer.');return el('button','Try again','hot',()=>serverQuiz(m))}serverQuiz(m)};
+ for(const o of data.opts)el('button',o,'',()=>send(o));
+ if(m==='trivia'){el('div','','timebar').style.animationDuration='5s';timer=setTimeout(()=>send(null),5000)}}
+for(const m of['hl','odd','trivia']){const offline=play[m];play[m]=()=>secure(m)?serverQuiz(m):offline()}
 const views={
- Play(){el('p','Version 20','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 21','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const[title,list]of[['Knowledge',['geo','who','trivia']],['Numbers',['hl','price','math']],['Puzzles',['odd','zoom','wild']],['Reflexes and memory',['mem','react']]]){el('h2',title);
