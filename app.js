@@ -167,7 +167,7 @@ let section='Friends';
 // Keep the current list on screen until the new one is ready, so it only draws once
 const loading=()=>{if(!app.querySelector('.sub')){clear();subnav();el('p','Loading…','load')}};
 const draw=()=>{const first=app.querySelector('.load');clear();if(first)app.classList.add('swiped');subnav()};
-function subnav(){const bar=el('div','','sub');for(const n of['Friends','Groups','Feed']){const b=document.createElement('button');const[ic,label]={Friends:['👥','Social'],Duels:['⚔️','Challenges'],Play:['🏠','Home'],Practice:['🎯','Practice'],Me:['👤','Profile']}[n];for(const[c,t]of[['ic',ic],['lb',label]]){const e=document.createElement('span');e.className=c;e.textContent=t;b.append(e)}if(n===section)b.className='on';b.onclick=()=>{if(section===n)return;section=n;for(const x of bar.children)x.classList.toggle('on',x===b);views.Friends()};bar.append(b)}}
+function subnav(){const bar=el('div','','sub');for(const n of['Friends','Groups','Feed']){const b=document.createElement('button');b.textContent=n;if(n===section)b.className='on';b.onclick=()=>{if(section===n)return;section=n;for(const x of bar.children)x.classList.toggle('on',x===b);views.Friends()};bar.append(b)}}
 const shown=x=>x.day!==today||mineToday(x.mode)?x.score:'play to reveal';
 async function groupsView(){loading();const g=await db.from('groups').select('*');const m=await db.from('members').select('*');
  const ids=[...new Set((m.data||[]).map(x=>x.user_id))];
@@ -241,7 +241,7 @@ function xpBar(){const n=xp(),lv=Math.floor(Math.sqrt(n/100))+1,from=100*(lv-1)*
 function goal(){const top=Math.max(0,...[...new Set(mine.filter(x=>x.day!==today).map(x=>x.day))].map(d=>dayTotal(mine,d))),c=el('div','','card');span(c,'cat','Your next goal');span(c,'name',top?`Beat your best day: ${top} points`:'Set your first daily record')}
 function confetti(){if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<30;i++){const e=document.createElement('i');e.className='confetti';e.style.cssText=`left:${Math.random()*100}vw;background:hsl(${Math.random()*360} 90% 60%);animation-delay:${Math.random()*.4}s`;document.body.append(e);setTimeout(()=>e.remove(),2400)}}
 const views={
- Play(){el('p','Version 25','count');el('h2','Ready to compete?','title');el('p',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}));const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 26','count');el('h2','Ready to compete?','title');el('p',new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}));const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);xpBar();el('h2','Today’s games');for(const m of todays())gameCard(m,()=>mineToday(m)?result(m):intro(m),true);goal()},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const[title,list]of[['Knowledge',['geo','who','trivia']],['Numbers',['hl','price','math']],['Puzzles',['odd','zoom','wild']],['Reflexes and memory',['mem','react']]]){el('h2',title);
@@ -330,7 +330,7 @@ async function duels(){
 }
 const statsButton=()=>el('button','View my stats','teal',()=>{clear();el('button','Back to Me','',()=>go('Me'));views.Stats()});
 const tabs=['Friends','Duels','Play','Practice','Me'],bubble=document.createElement('div');bubble.className='bubble';nav.append(bubble);
-const btns=tabs.map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{if(tab!==n)go(n)};nav.append(b);return b});
+const btns=tabs.map(n=>{const b=document.createElement('button');const[ic,label]={Friends:['👥','Social'],Duels:['⚔️','Challenges'],Play:['🏠','Home'],Practice:['🎯','Practice'],Me:['👤','Profile']}[n];for(const[c,t]of[['ic',ic],['lb',label]]){const e=document.createElement('span');e.className=c;e.textContent=t;b.append(e)}b.onclick=()=>{if(tab!==n)go(n)};nav.append(b);return b});
 const slide=i=>{bubble.style.transform=`translateX(${i*100}%)`;btns.forEach((b,k)=>b.classList.toggle('on',k===Math.round(i)))};
 const at=e=>{const r=nav.getBoundingClientRect();return Math.max(0,Math.min(tabs.length-1,(e.clientX-r.left)/r.width*tabs.length-.5))};
 let startX=null,moved=false;
