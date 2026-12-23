@@ -14,7 +14,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gold)}
 nav{position:fixed;bottom:12px;left:12px;right:12px;max-width:436px;margin:auto;display:flex;background:#27235ae6;border-radius:30px;padding:5px;touch-action:none;user-select:none;margin-bottom:env(safe-area-inset-bottom)}
 nav button{flex:1;position:relative;background:none;text-align:center;margin:0;padding:12px 0}
 nav .on{color:#17143a}
-.bubble{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/6);border-radius:26px;background:var(--hot);transition:transform .18s ease-out}
+.bubble{position:absolute;top:5px;bottom:5px;left:5px;width:calc((100% - 10px)/5);border-radius:26px;background:var(--hot);transition:transform .18s ease-out}
 .count{color:var(--gold);font-weight:800;margin:4px 0}
 html{background:var(--bg)}
 body{background:transparent}

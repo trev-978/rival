@@ -189,7 +189,7 @@ function shareDay(){const c=document.createElement('canvas');c.width=c.height=10
  clear();el('p','Press and hold (or right-click) to save your card.');const img=el('img');img.src=url;img.alt='Your score card';img.style.width='100%';el('button','Back','teal',()=>go('Play'))}
 
 const views={
- Play(){el('p','Version 16','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
+ Play(){el('p','Version 17','count');const done=mine.filter(x=>x.day===today&&todays().includes(x.mode)).length,hero=el('div','','card hero');
   for(const[tag,text]of[['span',`${rank()} · Today’s championship`],['b',`${dayTotal(mine)} / 500`],['span',`${done} of 5 played`]]){const e=document.createElement(tag);e.textContent=text;hero.append(e)}
   const bar=document.createElement('progress');bar.max=5;bar.value=done;hero.append(bar);alertCard(el('div'));if(done)el('button','Share my score card','gold',shareDay);for(const m of todays()){const s=mineToday(m);el('button',MODES[m]+(s?`: ${s.score} points`:''),'',()=>s?result(m):intro(m))}},
  Practice(){el('p','Practice any game as often as you like. Nothing here counts.');for(const[title,list]of[['Knowledge',['geo','who','trivia']],['Numbers',['hl','price','math']],['Puzzles',['odd','zoom','wild']],['Reflexes and memory',['mem','react']]]){el('h2',title);
@@ -199,7 +199,7 @@ const views={
   const list=Object.keys(MODES).map(m=>[m,mine.filter(s=>s.mode===m)]).filter(x=>x[1].length).sort((a,b)=>avg(b[1])-avg(a[1]));
   el('h2','Your game');row('Strongest',MODES[list[0][0]]);if(list.length>1)row('Needs work',MODES[list.at(-1)[0]]);
   for(const[m,a]of list)row(MODES[m],`avg ${avg(a)}, best ${Math.max(...a.map(s=>s.score))}`);
-  el('h2','Last 3 days');for(let k=0;k<3;k++){const d=dayStr(k),list=mine.filter(x=>x.day===d);if(!list.length)continue;el('h3',`${d}: ${dayTotal(mine,d)} points`);list.forEach(x=>row(MODES[x.mode],x.score))}},
+  el('h2','Last 3 days');for(let k=0;k<3;k++){const d=dayStr(k),list=mine.filter(x=>x.day===d);if(!list.length)continue;const box=el('details','','card'),h=document.createElement('summary'),[y,mo,da]=d.split('-');h.textContent=`${mo}/${da}/${y}`;box.append(h,row('Day total',dayTotal(mine,d)));list.forEach(x=>box.append(row(MODES[x.mode],x.score)))}},
  async Friends(){
   if(!db)return el('p','Friends need the database. Follow step 1 in the README.');
   if(!me)return el('p','Sign in on the Me tab to add friends.');
@@ -232,17 +232,17 @@ const views={
     el('button',`Remove ${name(id)}`,'',async()=>{if(!confirm('Remove this friend?'))return;await db.from('friends').delete().or(`requester.eq.${id},addressee.eq.${id}`);go('Friends')})}
  },
  Me(){
-  if(!db)return el('p','You are playing as a guest. Scores stay on this device.');
-  if(me){el('h2',me.username);row('Rank',rank());row('Day streak',streak());row('Rounds played',mine.length);el('h3','Achievements');achievements();el('button','Sign out','danger',async()=>{await db.auth.signOut();location.reload()});return}
+  if(!db){el('p','You are playing as a guest. Scores stay on this device.');return statsButton()}
+  if(me){el('h2',me.username);row('Rank',rank());row('Day streak',streak());row('Rounds played',mine.length);statsButton();el('h3','Achievements');achievements();el('button','Sign out','danger',async()=>{await db.auth.signOut();location.reload()});return}
   el('h2','Sign in');const e=input('Email','email'),p=input('Password (6+ characters)','password');
   const auth=fn=>async()=>{const{data,error}=await db.auth[fn]({email:e.value,password:p.value});if(error)return alert(error.message);if(!data.session)return alert('Check your email to confirm, then sign in.');location.reload()};
   const box=document.createElement('div');box.className='pw';p.replaceWith(box);
   const eye=document.createElement('button');eye.type='button';eye.innerHTML='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12q10-13 20 0q-10 13-20 0z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 20L20 4"/></svg>';eye.setAttribute('aria-label','Show password');
   eye.onclick=()=>{const show=p.type==='password';p.type=show?'text':'password';eye.classList.toggle('open',show);eye.setAttribute('aria-label',show?'Hide password':'Show password')};
   box.append(p,eye);
-  el('button','Sign in','hot',auth('signInWithPassword'));el('button','Create account','',auth('signUp'))}
+  el('button','Sign in','hot',auth('signInWithPassword'));el('button','Create account','',auth('signUp'));statsButton()}
 };
-function header(){document.getElementById('streak').textContent=streak()?`🔥 ${streak()} day streak`:''}
+function header(){document.getElementById('streak').textContent=tab==='Play'&&streak()?`🔥 ${streak()} day streak`:''}
 async function duels(){
   if(!me)return el('p','Sign in on the Me tab to battle your friends.');
   el('p','Loading…');
@@ -273,7 +273,8 @@ async function duels(){
       duel=x.id;temp={};dayNo=x.seed;clear();el('h2',MODES[x.mode],'title');el('p','One attempt. Leaving or refreshing forfeits your turn.');el('button','Go','hot',()=>play[x.mode]())});
     if(done||expired)el('button',done&&me_<them?'Revenge':'Rematch','',()=>send(other,x.mode))}
 }
-const tabs=Object.keys(views),bubble=document.createElement('div');bubble.className='bubble';nav.append(bubble);
+const statsButton=()=>el('button','View my stats','teal',()=>{clear();el('button','Back to Me','',()=>go('Me'));views.Stats()});
+const tabs=['Friends','Duels','Play','Practice','Me'],bubble=document.createElement('div');bubble.className='bubble';nav.append(bubble);
 const btns=tabs.map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{if(tab!==n)go(n)};nav.append(b);return b});
 const slide=i=>{bubble.style.transform=`translateX(${i*100}%)`;btns.forEach((b,k)=>b.classList.toggle('on',k===Math.round(i)))};
 const at=e=>{const r=nav.getBoundingClientRect();return Math.max(0,Math.min(tabs.length-1,(e.clientX-r.left)/r.width*tabs.length-.5))};
