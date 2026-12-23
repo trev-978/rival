@@ -70,3 +70,6 @@ nav{z-index:20}
 #modal button.on{background:var(--hot);color:#17143a}
 #modal h3{margin:6px 0}
 #modal button.done{background:var(--gold);color:#17143a;border-radius:30px;margin-top:20px}
+.card .row span{white-space:pre-line}
+.card .row span:last-child{text-align:right}
+#app button.danger{background:#d92d3a;color:#fff;text-align:center;margin-top:24px}
